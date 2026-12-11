@@ -3,69 +3,47 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>千佳作品中文站 · 授权汉化与在线阅读</title>
-  <meta name="description" content="千佳（千佳の八丁味噌 / 千佳のふりかけ）作品非营利授权中文汉化与在线阅读站，支持中日双语对照、护眼主题与本地 EPUB 书架。" />
+  <title>千佳作品中文译档</title>
+  <meta name="description" content="千佳（千佳の八丁味噌 / 千佳のふりかけ）作品非营利个人中文汉化与阅读归档。" />
   <link rel="stylesheet" href="assets/css/style.css" />
 </head>
 <body data-theme="ivory">
-  <header class="site-header">
-    <div class="header-inner">
-      <a class="brand" href="index.html">
-        <span class="brand-mark">千</span>
-        <span>千佳作品中文站</span>
-      </a>
-      <div class="header-actions">
-        <a class="btn btn-sm" href="https://mypage.syosetu.com/3169002/" target="_blank" rel="noopener noreferrer">
-          前往 なろう 原作主页 ↗
-        </a>
-        <button id="homeThemeToggle" class="btn btn-sm btn-icon" type="button" title="切换昼夜模式">☾</button>
+  <div class="page-shell">
+    <header class="masthead">
+      <div class="masthead-row">
+        <h1 class="site-name"><a href="index.html">千佳作品中文译档</a></h1>
+        <nav class="site-nav" aria-label="站点导航">
+          <a class="nav-link" href="https://mypage.syosetu.com/3169002/" target="_blank" rel="noopener noreferrer">なろう 作者页 ↗</a>
+          <button id="homeThemeToggle" class="nav-link" type="button">夜间</button>
+        </nav>
       </div>
-    </div>
-  </header>
-
-  <main class="container">
-    <section class="hero">
-      <div class="hero-badge">✦ 已获作者本人许可 · 非营利中文同人汉化站</div>
-      <h1>千佳老师作品中文阅读站</h1>
-      <p>
-        本站用于收录并展示日本网络小说作者<strong>千佳（千佳の八丁味噌 / 千佳のふりかけ）</strong>的授权中文精译作品，
-        致力于在去翻译腔的同时忠实还原原作细腻的心理描写与独特语感。阅读器支持<strong>纯中文 / 中日双语对照 / 纯日文</strong>一键切换、护眼青绿纸纹与夜间模式，并自动记住您的阅读进度。
+      <p class="masthead-note">
+        千佳（千佳の八丁味噌 / 千佳のふりかけ）连载作品的个人非营利汉化归档，已获作者许可。看完了记得去 なろう 原址给作者点个收藏或留句话。
       </p>
-      <div class="hero-actions">
-        <a class="btn btn-primary" href="reader.html?book=ts-happy&ch=0">立即阅读《TS娘今天也很幸福》</a>
-        <a class="btn" href="#local-shelf">导入本地 EPUB 私人阅读</a>
-        <a class="btn btn-ghost" href="https://ncode.syosetu.com/n2062my/" target="_blank" rel="noopener noreferrer">去原址给作者点收藏/留言 ↗</a>
+    </header>
+
+    <main>
+      <div class="section-label">
+        <span>书目</span>
+        <span class="meta-right" id="catalogMeta">读取中…</span>
       </div>
-    </section>
 
-    <div class="section-head">
-      <h2>作品书架</h2>
-      <span class="section-sub" id="catalogMeta">正在加载书目…</span>
-    </div>
+      <section class="book-list" id="bookGrid" aria-label="书目列表"></section>
 
-    <section class="book-grid" id="bookGrid" aria-label="千佳作品书架"></section>
+      <section class="local-strip" id="dropzone" aria-label="本地 EPUB 阅读">
+        <div class="local-strip-row">
+          <span class="local-strip-text">手头有 EPUB？直接拖到这里打开（仅存在浏览器本地，不上传）。</span>
+          <input type="file" id="epubInput" accept=".epub" multiple hidden />
+          <button type="button" class="local-pick-btn" id="pickEpubBtn">打开本地 EPUB</button>
+        </div>
+        <div class="local-items" id="localBookList"></div>
+      </section>
+    </main>
 
-    <div class="section-head" id="local-shelf">
-      <h2>本地 EPUB 私人书架</h2>
-      <span class="section-sub">纯浏览器本地解析（IndexedDB），文件不会上传至任何服务器</span>
-    </div>
-
-    <section class="local-panel" id="dropzone">
-      <strong>拖入任意 .epub 文件至此，或点击下方按钮选择文件</strong>
-      <p>可用于在线排版阅读您个人收藏的日文原版或第三方汉化 EPUB（如《成为非常开朗的少女的故事》等），享受同样的护眼主题与进度记忆。</p>
-      <input type="file" id="epubInput" accept=".epub" multiple hidden />
-      <button type="button" class="btn btn-primary" id="pickEpubBtn">选择本地 EPUB 文件</button>
-      <div class="local-list" id="localBookList"></div>
-    </section>
-
-    <footer class="site-footer">
-      <p>
-        <strong>版权与支持声明：</strong>作品原著版权归原作者 <strong>千佳</strong>（<a href="https://mypage.syosetu.com/3169002/" target="_blank" rel="noopener noreferrer">小説家になろう 作者页</a>）所有。
-        本站仅提供经作者许可的非营利中文同人汉化与学习交流，严禁任何形式的商业用途或二次盗卖；亦不公开转载其他汉化组及整理者的第三方译本。
-        若您喜欢这些故事，请务必前往「小説家になろう」原址收藏、评分或用日语留言支持作者！
-      </p>
+    <footer class="colophon">
+      原作版权归千佳（<a href="https://mypage.syosetu.com/3169002/" target="_blank" rel="noopener noreferrer">小説家になろう</a>）所有。本站仅作个人无偿交流，不转载其他译者版本。
     </footer>
-  </main>
+  </div>
 
   <div class="toast" id="toast"></div>
 

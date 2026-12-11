@@ -1,6 +1,6 @@
 {
-  "site_title": "千佳作品中文站",
-  "author_name": "千佳（千佳の八丁味噌 / 千佳のふりかけ）",
+  "site_title": "千佳作品中文译档",
+  "author_name": "千佳",
   "author_url": "https://mypage.syosetu.com/3169002/",
   "updated_at": "2026-12-11",
   "books": [
@@ -12,19 +12,13 @@
       "cover": "assets/covers/ts-happy.png",
       "source_url": "https://ncode.syosetu.com/n2062my/",
       "status": "available",
-      "status_label": "连载精译 · 11 话（支持中日对照）",
+      "status_label": "已译至第10话（共11篇）",
       "chapter_count": 11,
-      "word_count_zh": 28698,
+      "word_count_zh": 28804,
       "bilingual": true,
       "data_url": "data/ts-happy/chapters.json",
-      "tags": [
-        "TS / 性转",
-        "心理描写",
-        "日常反差",
-        "已获作者授权"
-      ],
-      "synopsis": "山崎伊澄某天突然变成女孩子了！罪魁祸首是名叫『后天性性分化反转综合征』、放眼全世界都极其罕见的怪病！身体明明一步步变成了女孩子，内心却还是男生的模样……这是一个曾为少年的伊澄，今后将作为少女活下去的故事！！——大概就是这种轻松基调的故事。",
-      "note": "本站原创中文精译，附逐段对齐日文原文，可在阅读页一键切换「纯中文 / 中日对照 / 纯日文」。"
+      "synopsis": "山崎伊澄某天突然变成女孩子了！罪魁祸首是名叫『后天性性分化反转综合征』、放眼全世界都极其罕见的怪病！身体明明一步步变成了女孩子，内心却还是男生的模样……这是一个曾为少年的伊澄，今后将作为少女活下去的故事！！——大概就是这种轻松基调的故事。（注：主角正式TS是从第10话开始。）",
+      "note": "含逐段日文原文，阅读页可切中日对照。"
     },
     {
       "id": "bright-girl",
@@ -34,19 +28,13 @@
       "cover": "assets/covers/bright-girl.png",
       "source_url": "https://ncode.syosetu.com/n0584jj/",
       "status": "coming_soon",
-      "status_label": "原创汉化筹备中 · 支持本地 EPUB 阅读",
+      "status_label": "未译 · 暂未动工",
       "chapter_count": 64,
       "word_count_zh": 0,
       "bilingual": false,
       "data_url": null,
-      "tags": [
-        "TS / 性转",
-        "青春",
-        "残酷描写",
-        "長編"
-      ],
-      "synopsis": "星宫忧某天突然因为一场病变成女孩子了！虽然可爱但陌生的脸庞，虽然美丽但不习惯的身体，虽然合身但令人害羞的衣服。从男孩变成女孩的忧，究竟能否顺利地以女孩子的身份平静地生活下去呢？就是这样的故事。",
-      "note": "尊重其他汉化组与整理者版权，本站不转载第三方译本。可通过下方「本地 EPUB 书架」导入个人文件阅读，或静候本站后续原创精译上线。"
+      "synopsis": "星宫忧某天因为一场怪病变成了女孩子。陌生的脸、不习惯的身体、令人害羞的衣服——从男孩变成女孩的忧，还能平静地作为女孩子活下去吗？",
+      "note": "不搬运其他译者版本。手头有个人 EPUB 可在页尾直接打开看。"
     },
     {
       "id": "god-ruins",
@@ -56,18 +44,13 @@
       "cover": "assets/covers/god-ruins.png",
       "source_url": "https://ncode.syosetu.com/n5594ii/",
       "status": "coming_soon",
-      "status_label": "原创汉化筹备中 · 支持本地 EPUB 阅读",
+      "status_label": "未译 · 暂未动工",
       "chapter_count": 4,
       "word_count_zh": 0,
       "bilingual": false,
       "data_url": null,
-      "tags": [
-        "TS / 性转",
-        "改稿版",
-        "心理致郁"
-      ],
-      "synopsis": "与世上最讨厌的家伙彻底决裂了。原本以为总算能独处喘口气，却偏偏患上了世所罕见的“性转换症”变成了女人。我是女人，而那家伙是男人——夺走了我一切的那个家伙。",
-      "note": "本站原创汉化筹备中，可先点击前往 なろう 官方原址支持作者，或在下方导入个人 EPUB 本地阅读。"
+      "synopsis": "与世上最讨厌的家伙决裂后，本以为终于能一个人喘口气，却偏偏得了“性转换症”变成了女人。我是女人，而那家伙是男人——夺走了我一切的那个人。",
+      "note": ""
     }
   ]
 }

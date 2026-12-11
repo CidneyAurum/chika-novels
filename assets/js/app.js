@@ -13,7 +13,7 @@ function showToast(msg) {
   el.textContent = msg;
   el.classList.add('show');
   clearTimeout(showToast._t);
-  showToast._t = setTimeout(() => el.classList.remove('show'), 2600);
+  showToast._t = setTimeout(() => el.classList.remove('show'), 2400);
 }
 
 function getReadingProgress(bookId) {
@@ -33,84 +33,120 @@ function escapeHtml(s) {
     .replaceAll('"', '&quot;');
 }
 
-/* ---------- Theme Toggle ---------- */
 function initHomeTheme() {
   const btn = document.getElementById('homeThemeToggle');
   let settings = {};
   try { settings = JSON.parse(localStorage.getItem(THEME_KEY) || '{}'); } catch {}
   const isDark = settings.theme === 'dark';
   document.body.setAttribute('data-theme', isDark ? 'dark' : 'ivory');
-  btn.textContent = isDark ? '☀' : '☾';
+  btn.textContent = isDark ? '日间' : '夜间';
 
   btn.addEventListener('click', () => {
     const nextDark = document.body.getAttribute('data-theme') !== 'dark';
     document.body.setAttribute('data-theme', nextDark ? 'dark' : 'ivory');
-    btn.textContent = nextDark ? '☀' : '☾';
-    settings.theme = nextDark ? 'dark' : 'sage';
+    btn.textContent = nextDark ? '日间' : '夜间';
+    settings.theme = nextDark ? 'dark' : 'ivory';
     localStorage.setItem(THEME_KEY, JSON.stringify(settings));
   });
 }
 
-/* ---------- Render Hosted Catalog ---------- */
 async function renderCatalog() {
   const grid = document.getElementById('bookGrid');
   const meta = document.getElementById('catalogMeta');
   try {
     const res = await fetch('data/books.json', { cache: 'no-cache' });
     const data = await res.json();
-    meta.textContent = `共收录 ${data.books.length} 部作品 · 最近更新 ${data.updated_at}`;
+    meta.textContent = `更新于 ${data.updated_at}`;
+
+    // Preload chapter lists for available books so readers can jump straight in from homepage
+    const chapterLists = new Map();
+    await Promise.all(
+      data.books
+        .filter(b => b.status === 'available' && b.data_url)
+        .map(async b => {
+          try {
+            const r = await fetch(b.data_url, { cache: 'no-cache' });
+            const json = await r.json();
+            chapterLists.set(b.id, json.chapters || []);
+          } catch {}
+        })
+    );
 
     grid.innerHTML = data.books.map(book => {
       const prog = getReadingProgress(book.id);
       const isAvail = book.status === 'available';
-      const tagsHtml = (book.tags || []).map(t => `<span class="tag">${escapeHtml(t)}</span>`).join('');
       const coverHtml = book.cover
-        ? `<img src="${escapeHtml(book.cover)}" alt="${escapeHtml(book.title_zh)} 封面" loading="lazy" />`
-        : `<div class="cover-placeholder">${escapeHtml(book.title_zh)}</div>`;
-
-      let actionButtons = '';
-      if (isAvail) {
-        if (prog && typeof prog.ch === 'number') {
-          actionButtons += `<a class="btn btn-primary" href="reader.html?book=${encodeURIComponent(book.id)}&ch=${prog.ch}">继续阅读（${escapeHtml(prog.title || `第 ${prog.ch + 1} 节`)}）</a>`;
-          actionButtons += `<a class="btn" href="reader.html?book=${encodeURIComponent(book.id)}&ch=0">从头开始</a>`;
-        } else {
-          actionButtons += `<a class="btn btn-primary" href="reader.html?book=${encodeURIComponent(book.id)}&ch=0">开始在线阅读</a>`;
-        }
-      } else {
-        actionButtons += `<a class="btn" href="#local-shelf">用本地 EPUB 阅读</a>`;
-      }
-      if (book.source_url) {
-        actionButtons += `<a class="btn btn-ghost" href="${escapeHtml(book.source_url)}" target="_blank" rel="noopener noreferrer">なろう 原作地址 ↗</a>`;
-      }
-
-      const wordStat = book.word_count_zh
-        ? ` · 约 ${(book.word_count_zh / 10000).toFixed(1)} 万字`
+        ? `<img src="${escapeHtml(book.cover)}" alt="${escapeHtml(book.title_zh)}" loading="lazy" />`
         : '';
 
-      return `
-        <article class="book-card">
-          <div class="book-cover-wrap">${coverHtml}</div>
-          <div class="book-meta">
-            <span class="book-status ${isAvail ? 'available' : 'coming'}">
-              ${escapeHtml(book.status_label)}${wordStat}
-            </span>
-            <h3 class="book-title">${escapeHtml(book.title_zh)}</h3>
-            <p class="book-title-jp">${escapeHtml(book.title_jp)} · 作者：${escapeHtml(book.author)}</p>
-            <div class="book-tags">${tagsHtml}</div>
-            <p class="book-synopsis">${escapeHtml(book.synopsis)}</p>
-            ${book.note ? `<p class="book-note">${escapeHtml(book.note)}</p>` : ''}
-            <div class="book-actions">${actionButtons}</div>
+      const wordStat = book.word_count_zh
+        ? ` · ${(book.word_count_zh / 10000).toFixed(1)} 万字`
+        : '';
+
+      let actions = '';
+      if (isAvail) {
+        if (prog && typeof prog.ch === 'number') {
+          actions += `<a class="action-primary" href="reader.html?book=${encodeURIComponent(book.id)}&ch=${prog.ch}">接着看：${escapeHtml(prog.title || `第 ${prog.ch + 1} 篇`)}</a>`;
+          actions += `<a class="action-link" href="reader.html?book=${encodeURIComponent(book.id)}&ch=0">从头读</a>`;
+        } else {
+          actions += `<a class="action-primary" href="reader.html?book=${encodeURIComponent(book.id)}&ch=0">开始阅读</a>`;
+        }
+      }
+      if (book.source_url) {
+        actions += `<a class="action-link" href="${escapeHtml(book.source_url)}" target="_blank" rel="noopener noreferrer">なろう 原文 ↗</a>`;
+      }
+
+      // Inline chapter index for available books
+      const chs = chapterLists.get(book.id);
+      let indexHtml = '';
+      if (chs && chs.length) {
+        const items = chs.map((c, idx) => {
+          const isCur = prog && prog.ch === idx;
+          const cnt = c.word_count_zh ? `${(c.word_count_zh / 1000).toFixed(1)}k` : '';
+          return `
+            <a class="ch-link ${isCur ? 'is-current' : ''}" href="reader.html?book=${encodeURIComponent(book.id)}&ch=${idx}">
+              <span>${escapeHtml(c.title_zh)}</span>
+              <span class="ch-link-count">${cnt}</span>
+            </a>
+          `;
+        }).join('');
+        indexHtml = `
+          <div class="chapter-index">
+            <div class="chapter-index-head">目次</div>
+            <div class="chapter-index-grid">${items}</div>
           </div>
+        `;
+      }
+
+      const titleInner = isAvail
+        ? `<a href="reader.html?book=${encodeURIComponent(book.id)}&ch=${prog?.ch ?? 0}">${escapeHtml(book.title_zh)}</a>`
+        : escapeHtml(book.title_zh);
+
+      return `
+        <article class="book-entry ${isAvail ? '' : 'secondary'}">
+          <div class="book-entry-top">
+            <div class="book-cover">${coverHtml}</div>
+            <div class="book-info">
+              <div class="book-kicker ${isAvail ? '' : 'muted'}">
+                ${escapeHtml(book.status_label)}${wordStat}
+              </div>
+              <h2 class="book-title">${titleInner}</h2>
+              <p class="book-jp">${escapeHtml(book.title_jp)} / ${escapeHtml(book.author)}</p>
+              <p class="book-synopsis">${escapeHtml(book.synopsis)}</p>
+              ${book.note ? `<p class="book-footnote">${escapeHtml(book.note)}</p>` : ''}
+              <div class="action-links">${actions}</div>
+            </div>
+          </div>
+          ${indexHtml}
         </article>
       `;
     }).join('');
   } catch (err) {
-    meta.textContent = '加载书目失败（若直接双击 HTML 文件打开，请通过本地服务器或 GitHub Pages 访问）';
+    meta.textContent = '书目读取失败';
     console.error(err);
   }
 }
 
-/* ---------- Local EPUB Bookshelf ---------- */
 async function renderLocalShelf() {
   const listEl = document.getElementById('localBookList');
   try {
@@ -123,18 +159,15 @@ async function renderLocalShelf() {
     listEl.innerHTML = books.map(b => {
       const prog = getReadingProgress(b.book_id);
       const chIdx = prog && typeof prog.ch === 'number' ? prog.ch : 0;
-      const totalChars = b.chapters.reduce((s, c) => s + (c.word_count_zh || 0), 0);
       return `
-        <div class="local-book-item">
-          <div class="local-book-title">${escapeHtml(b.title_zh)}</div>
-          <div class="local-book-sub">
-            作者：${escapeHtml(b.author)} · ${b.chapters.length} 节 · 约 ${(totalChars / 10000).toFixed(1)} 万字
+        <div class="local-row">
+          <div>
+            <a href="reader.html?book=${encodeURIComponent(b.book_id)}&ch=${chIdx}">${escapeHtml(b.title_zh)}</a>
+            <span class="local-row-meta">${b.chapters.length} 节</span>
           </div>
-          <div style="display:flex;gap:8px;margin-top:4px;">
-            <a class="btn btn-sm btn-primary" href="reader.html?book=${encodeURIComponent(b.book_id)}&ch=${chIdx}">
-              ${prog ? '继续阅读' : '开始阅读'}
-            </a>
-            <button type="button" class="btn btn-sm btn-ghost" data-del-book="${escapeHtml(b.book_id)}">移除</button>
+          <div class="local-row-ops">
+            <a class="action-link" href="reader.html?book=${encodeURIComponent(b.book_id)}&ch=${chIdx}">${prog ? '接着看' : '阅读'}</a>
+            <button type="button" class="local-del-btn" data-del-book="${escapeHtml(b.book_id)}">移除</button>
           </div>
         </div>
       `;
@@ -145,29 +178,29 @@ async function renderLocalShelf() {
         const id = btn.getAttribute('data-del-book');
         await deleteLocalBook(id);
         localStorage.removeItem(`chika_progress_${id}`);
-        showToast('已从本地书架移除');
+        showToast('已移除');
         renderLocalShelf();
       });
     });
   } catch (err) {
-    console.error('Local shelf error:', err);
+    console.error(err);
   }
 }
 
 async function handleEpubFiles(files) {
   for (const file of files) {
     if (!file.name.toLowerCase().endsWith('.epub')) {
-      showToast(`跳过非 EPUB 文件：${file.name}`);
+      showToast(`不是 EPUB 文件：${file.name}`);
       continue;
     }
     try {
-      showToast(`正在解析：${file.name}…`);
+      showToast(`正在读取 ${file.name}…`);
       const bookObj = await parseEpubFile(file);
       await saveLocalBook(bookObj);
-      showToast(`已导入《${bookObj.title_zh}》（${bookObj.chapters.length} 节）`);
+      showToast(`已载入《${bookObj.title_zh}》`);
     } catch (err) {
       console.error(err);
-      showToast(`解析失败：${err.message}`);
+      showToast(`读取失败：${err.message}`);
     }
   }
   await renderLocalShelf();

@@ -121,7 +121,7 @@ def main():
                 b['word_count_zh'] = sum(c['word_count_zh'] for c in out_chapters)
                 b['bilingual'] = bilingual
                 b['data_url'] = f'data/{args.id}/chapters.json'
-                b['status_label'] = f'连载精译 · {len(out_chapters)} 话' + ('（支持中日对照）' if bilingual else '')
+                b['status_label'] = f'已译（共 {len(out_chapters)} 篇）'
         cat_path.write_text(json.dumps(cat, ensure_ascii=False, indent=2), encoding='utf-8')
 
     print(f'成功导入 {args.id}：{len(out_chapters)} 话，中日对照={bilingual} -> {out_json}')

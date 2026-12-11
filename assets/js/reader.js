@@ -2,12 +2,12 @@ import { getLocalBook } from './epub-loader.js';
 
 const SETTINGS_KEY = 'chika_reader_settings_v1';
 const DEFAULT_SETTINGS = {
-  theme: 'sage',
-  langMode: 'zh', // 'zh' | 'both' | 'jp'
-  fontFamily: 'serif', // 'serif' | 'sans'
+  theme: 'ivory',
+  langMode: 'zh',
+  fontFamily: 'serif',
   fontSize: 18,
-  lineHeight: 1.9,
-  width: 760
+  lineHeight: 1.95,
+  width: 680
 };
 
 let settings = loadSettings();
@@ -32,7 +32,7 @@ function showToast(msg) {
   el.textContent = msg;
   el.classList.add('show');
   clearTimeout(showToast._t);
-  showToast._t = setTimeout(() => el.classList.remove('show'), 2200);
+  showToast._t = setTimeout(() => el.classList.remove('show'), 2000);
 }
 
 function escapeHtml(s) {
@@ -43,7 +43,6 @@ function escapeHtml(s) {
     .replaceAll('"', '&quot;');
 }
 
-// Safely allow only <ruby>, <rb>, <rt>, <rp> in Japanese original text
 function sanitizeRubyHtml(str) {
   const tpl = document.createElement('template');
   tpl.innerHTML = str;
@@ -81,14 +80,13 @@ function applySettings() {
     settings.fontFamily === 'sans' ? 'var(--font-sans)' : 'var(--font-serif)'
   );
 
-  // Sync UI controls
-  document.querySelectorAll('#themeGrid .theme-swatch').forEach(btn => {
+  document.querySelectorAll('#themeGrid .opt-btn').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.themeVal === settings.theme);
   });
-  document.querySelectorAll('#langModeBtns .seg-btn').forEach(btn => {
+  document.querySelectorAll('#langModeBtns .opt-btn').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.lang === settings.langMode);
   });
-  document.querySelectorAll('#fontFamilyBtns .seg-btn').forEach(btn => {
+  document.querySelectorAll('#fontFamilyBtns .opt-btn').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.font === settings.fontFamily);
   });
   document.getElementById('fontSizeRange').value = settings.fontSize;
@@ -100,8 +98,9 @@ function applySettings() {
 
   const quickBtn = document.getElementById('bilingualQuickBtn');
   if (quickBtn) {
-    const labels = { zh: '纯中文', both: '中日对照', jp: '纯日文' };
-    quickBtn.textContent = labels[settings.langMode] || '纯中文';
+    const labels = { zh: '中文', both: '对照', jp: '日文' };
+    quickBtn.textContent = labels[settings.langMode] || '中文';
+    quickBtn.classList.toggle('is-active', settings.langMode !== 'zh');
   }
 }
 
@@ -137,7 +136,6 @@ function renderChapter(idx, restoreScroll = false) {
   currentChIdx = Math.max(0, Math.min(currentBook.chapters.length - 1, idx));
   const ch = currentBook.chapters[currentChIdx];
 
-  // Update URL without full reload
   const url = new URL(window.location.href);
   url.searchParams.set('book', currentBook.book_id);
   url.searchParams.set('ch', String(currentChIdx));
@@ -148,7 +146,7 @@ function renderChapter(idx, restoreScroll = false) {
   const subTitle = mode === 'both' && ch.title_jp ? ch.title_jp : '';
 
   document.title = `${mainTitle} · ${currentBook.title_zh}`;
-  document.getElementById('topBookTitle').textContent = currentBook.title_zh;
+  document.getElementById('topBookTitle').textContent = `${currentBook.title_zh} · ${currentBook.author}`;
   document.getElementById('topChapterTitle').textContent = mainTitle;
   document.getElementById('chapterTitle').textContent = mainTitle;
   document.getElementById('chapterSubtitle').textContent = subTitle;
@@ -178,15 +176,13 @@ function renderChapter(idx, restoreScroll = false) {
   }
   bodyEl.innerHTML = htmlParts.join('\n');
 
-  // Update Prev / Next buttons
   const prevBtn = document.getElementById('prevChapterBtn');
   const nextBtn = document.getElementById('nextChapterBtn');
   prevBtn.disabled = currentChIdx <= 0;
   nextBtn.disabled = currentChIdx >= currentBook.chapters.length - 1;
   nextBtn.textContent = currentChIdx >= currentBook.chapters.length - 1 ? '已是最新话' : '下一话 →';
 
-  // Highlight active TOC item
-  document.querySelectorAll('#tocList .toc-item').forEach((el, i) => {
+  document.querySelectorAll('#tocList .toc-row').forEach((el, i) => {
     el.classList.toggle('active', i === currentChIdx);
   });
 
@@ -209,15 +205,15 @@ function renderChapter(idx, restoreScroll = false) {
 
 function renderToc() {
   const tocList = document.getElementById('tocList');
-  document.getElementById('tocTitle').textContent = `${currentBook.title_zh}（共 ${currentBook.chapters.length} 话）`;
+  document.getElementById('tocTitle').textContent = `${currentBook.title_zh}（${currentBook.chapters.length} 篇）`;
   tocList.innerHTML = currentBook.chapters.map((ch, i) => `
-    <a class="toc-item ${i === currentChIdx ? 'active' : ''}" data-ch-idx="${i}">
+    <a class="toc-row ${i === currentChIdx ? 'active' : ''}" data-ch-idx="${i}">
       <span>${escapeHtml(ch.title_zh)}</span>
-      ${ch.title_jp ? `<span class="toc-item-sub">${escapeHtml(ch.title_jp)}</span>` : ''}
+      ${ch.title_jp ? `<span class="toc-row-jp">${escapeHtml(ch.title_jp)}</span>` : ''}
     </a>
   `).join('');
 
-  tocList.querySelectorAll('.toc-item').forEach(el => {
+  tocList.querySelectorAll('.toc-row').forEach(el => {
     el.addEventListener('click', () => {
       const i = Number(el.dataset.chIdx);
       closeDrawers();
@@ -226,7 +222,6 @@ function renderToc() {
   });
 }
 
-/* ---------- Drawers ---------- */
 const backdrop = document.getElementById('drawerBackdrop');
 const tocDrawer = document.getElementById('tocDrawer');
 const settingsDrawer = document.getElementById('settingsDrawer');
@@ -250,7 +245,6 @@ function updateScrollBar() {
   return ratio;
 }
 
-/* ---------- Bind UI Events ---------- */
 function bindEvents() {
   document.getElementById('openTocBtn').addEventListener('click', () => openDrawer(tocDrawer));
   document.getElementById('bottomTocBtn').addEventListener('click', () => openDrawer(tocDrawer));
@@ -268,19 +262,17 @@ function bindEvents() {
     }
   });
 
-  // Quick bilingual cycle button
   document.getElementById('bilingualQuickBtn').addEventListener('click', () => {
     const order = ['zh', 'both', 'jp'];
-    const labels = { zh: '纯中文模式', both: '中日双语对照模式', jp: '纯日文原版模式' };
+    const labels = { zh: '中文', both: '中日对照', jp: '日文原文' };
     settings.langMode = order[(order.indexOf(settings.langMode) + 1) % order.length];
     saveSettings();
     applySettings();
     renderChapter(currentChIdx, true);
-    showToast(`已切换至：${labels[settings.langMode]}`);
+    showToast(`已切换：${labels[settings.langMode]}`);
   });
 
-  // Theme swatches
-  document.querySelectorAll('#themeGrid .theme-swatch').forEach(btn => {
+  document.querySelectorAll('#themeGrid .opt-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       settings.theme = btn.dataset.themeVal;
       saveSettings();
@@ -288,8 +280,7 @@ function bindEvents() {
     });
   });
 
-  // Language mode buttons
-  document.querySelectorAll('#langModeBtns .seg-btn').forEach(btn => {
+  document.querySelectorAll('#langModeBtns .opt-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       settings.langMode = btn.dataset.lang;
       saveSettings();
@@ -298,8 +289,7 @@ function bindEvents() {
     });
   });
 
-  // Font family buttons
-  document.querySelectorAll('#fontFamilyBtns .seg-btn').forEach(btn => {
+  document.querySelectorAll('#fontFamilyBtns .opt-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       settings.fontFamily = btn.dataset.font;
       saveSettings();
@@ -307,7 +297,6 @@ function bindEvents() {
     });
   });
 
-  // Sliders
   document.getElementById('fontSizeRange').addEventListener('input', e => {
     settings.fontSize = Number(e.target.value);
     saveSettings();
@@ -324,7 +313,6 @@ function bindEvents() {
     applySettings();
   });
 
-  // Scroll progress tracking (throttled save)
   let saveTimer = null;
   window.addEventListener('scroll', () => {
     const ratio = updateScrollBar();
@@ -332,7 +320,6 @@ function bindEvents() {
     saveTimer = setTimeout(() => saveProgress(ratio), 350);
   }, { passive: true });
 
-  // Keyboard shortcuts
   window.addEventListener('keydown', e => {
     if (e.key === 'Escape') closeDrawers();
     if (e.key === 'ArrowLeft' && currentChIdx > 0) renderChapter(currentChIdx - 1, false);
@@ -342,7 +329,6 @@ function bindEvents() {
   });
 }
 
-/* ---------- Boot ---------- */
 async function init() {
   applySettings();
   bindEvents();
@@ -354,17 +340,16 @@ async function init() {
   try {
     if (bookId.startsWith('local-')) {
       currentBook = await getLocalBook(bookId);
-      if (!currentBook) throw new Error('未在本地书架找到该书籍，请返回首页重新导入。');
+      if (!currentBook) throw new Error('本地书架里找不到这本书，请回首页重新打开。');
     } else {
       const catRes = await fetch('data/books.json', { cache: 'no-cache' });
       const catalog = await catRes.json();
       const entry = catalog.books.find(b => b.id === bookId);
-      if (!entry || !entry.data_url) throw new Error('该作品尚未上线在线章节。');
+      if (!entry || !entry.data_url) throw new Error('这部作品目前还未上线译文。');
       const bookRes = await fetch(entry.data_url, { cache: 'no-cache' });
       currentBook = await bookRes.json();
     }
 
-    // Show or hide bilingual controls
     const hasBi = Boolean(currentBook.bilingual);
     document.getElementById('bilingualQuickBtn').hidden = !hasBi;
     document.getElementById('langModeGroup').style.display = hasBi ? '' : 'none';
@@ -376,10 +361,10 @@ async function init() {
     renderToc();
     renderChapter(currentChIdx, true);
   } catch (err) {
-    document.getElementById('chapterTitle').textContent = '加载失败';
+    document.getElementById('chapterTitle').textContent = '读取失败';
     document.getElementById('chapterBody').innerHTML =
       `<p class="para-zh">${escapeHtml(err.message)}</p>` +
-      `<p class="para-zh"><a href="index.html">返回书架首页</a></p>`;
+      `<p class="para-zh"><a href="index.html">返回书目</a></p>`;
   }
 }
 
