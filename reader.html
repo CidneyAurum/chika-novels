@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>阅读器 · 千佳作品中文站</title>
+  <link rel="stylesheet" href="assets/css/style.css" />
+</head>
+<body data-theme="sage">
+  <header class="reader-topbar">
+    <div class="reader-topbar-inner">
+      <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+        <a class="btn btn-sm" href="index.html" title="返回书架">← 书架</a>
+        <div class="reader-crumb">
+          <span class="reader-book-name" id="topBookTitle">加载中…</span>
+          <span class="reader-ch-name" id="topChapterTitle">…</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="btn btn-sm" id="bilingualQuickBtn" type="button" hidden>中/日</button>
+        <button class="btn btn-sm" id="openTocBtn" type="button">目录</button>
+        <button class="btn btn-sm" id="openSettingsBtn" type="button">设置</button>
+      </div>
+    </div>
+    <div class="read-progress-track">
+      <div class="read-progress-bar" id="readProgressBar"></div>
+    </div>
+  </header>
+
+  <main class="reader-main">
+    <article>
+      <header class="chapter-header">
+        <h1 id="chapterTitle">正在加载章节…</h1>
+        <p class="ch-jp-sub" id="chapterSubtitle"></p>
+      </header>
+      <div class="chapter-body" id="chapterBody"></div>
+    </article>
+
+    <nav class="chapter-nav" aria-label="章节翻页">
+      <button class="btn nav-prev" id="prevChapterBtn" type="button">← 上一话</button>
+      <button class="btn nav-toc" id="bottomTocBtn" type="button">章节目录</button>
+      <button class="btn btn-primary nav-next" id="nextChapterBtn" type="button">下一话 →</button>
+    </nav>
+  </main>
+
+  <!-- Backdrop -->
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+
+  <!-- TOC Drawer -->
+  <aside class="drawer drawer-left" id="tocDrawer" aria-label="目录">
+    <div class="drawer-header">
+      <h3 id="tocTitle">章节目录</h3>
+      <button class="btn btn-sm btn-ghost" id="closeTocBtn" type="button">✕</button>
+    </div>
+    <div class="drawer-content" id="tocList"></div>
+  </aside>
+
+  <!-- Settings Drawer -->
+  <aside class="drawer drawer-right" id="settingsDrawer" aria-label="阅读设置">
+    <div class="drawer-header">
+      <h3>阅读设置</h3>
+      <button class="btn btn-sm btn-ghost" id="closeSettingsBtn" type="button">✕</button>
+    </div>
+    <div class="drawer-content">
+      <div class="setting-group">
+        <div class="setting-label"><span>背景主题</span></div>
+        <div class="theme-grid" id="themeGrid">
+          <button type="button" class="theme-swatch" data-theme-val="ivory">
+            <span class="swatch-dot" style="background:#f7f5f0;"></span>纸白
+          </button>
+          <button type="button" class="theme-swatch" data-theme-val="sage">
+            <span class="swatch-dot" style="background:#d9e7dc;"></span>护眼青绿
+          </button>
+          <button type="button" class="theme-swatch" data-theme-val="sepia">
+            <span class="swatch-dot" style="background:#efe6d5;"></span>羊皮纸
+          </button>
+          <button type="button" class="theme-swatch" data-theme-val="dark">
+            <span class="swatch-dot" style="background:#14171a;"></span>深夜暗黑
+          </button>
+        </div>
+      </div>
+
+      <div class="setting-group" id="langModeGroup">
+        <div class="setting-label"><span>语言显示模式</span></div>
+        <div class="segmented" id="langModeBtns">
+          <button type="button" class="seg-btn" data-lang="zh">纯中文</button>
+          <button type="button" class="seg-btn" data-lang="both">中日对照</button>
+          <button type="button" class="seg-btn" data-lang="jp">纯日文</button>
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <div class="setting-label"><span>字体风格</span></div>
+        <div class="segmented two-col" id="fontFamilyBtns">
+          <button type="button" class="seg-btn" data-font="serif">宋体 / 衬线</button>
+          <button type="button" class="seg-btn" data-font="sans">黑体 / 无衬线</button>
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <div class="setting-label">
+          <span>字号大小</span>
+          <strong id="fontSizeVal">18px</strong>
+        </div>
+        <div class="range-row">
+          <span>小</span>
+          <input type="range" id="fontSizeRange" min="15" max="25" step="1" value="18" />
+          <span>大</span>
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <div class="setting-label">
+          <span>行距</span>
+          <strong id="lineHeightVal">1.9</strong>
+        </div>
+        <div class="range-row">
+          <span>紧</span>
+          <input type="range" id="lineHeightRange" min="1.5" max="2.3" step="0.1" value="1.9" />
+          <span>宽</span>
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <div class="setting-label">
+          <span>正文版心宽度</span>
+          <strong id="widthVal">760px</strong>
+        </div>
+        <div class="range-row">
+          <span>窄</span>
+          <input type="range" id="widthRange" min="580" max="980" step="20" value="760" />
+          <span>宽</span>
+        </div>
+      </div>
+
+      <div class="setting-group" style="font-size:0.8rem;color:var(--text-muted);line-height:1.6;">
+        快捷键：键盘 <kbd>←</kbd> / <kbd>→</kbd> 切换上一话 / 下一话，<kbd>Esc</kbd> 关闭侧边栏。
+      </div>
+    </div>
+  </aside>
+
+  <div class="toast" id="toast"></div>
+
+  <script type="module" src="assets/js/reader.js"></script>
+</body>
+</html>
