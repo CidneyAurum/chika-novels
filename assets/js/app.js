@@ -96,11 +96,11 @@ async function renderCatalog() {
         actions += `<a class="action-link" href="${escapeHtml(book.source_url)}" target="_blank" rel="noopener noreferrer">なろう 原文 ↗</a>`;
       }
 
-      // Inline chapter index for available books
+      // Inline chapter index for available books (collapsible when > 12 chapters)
       const chs = chapterLists.get(book.id);
       let indexHtml = '';
       if (chs && chs.length) {
-        const items = chs.map((c, idx) => {
+        const renderChLink = (c, idx) => {
           const isCur = prog && prog.ch === idx;
           const cnt = c.word_count_zh ? `${(c.word_count_zh / 1000).toFixed(1)}k` : '';
           return `
@@ -109,13 +109,28 @@ async function renderCatalog() {
               <span class="ch-link-count">${cnt}</span>
             </a>
           `;
-        }).join('');
-        indexHtml = `
-          <div class="chapter-index">
-            <div class="chapter-index-head">目次</div>
-            <div class="chapter-index-grid">${items}</div>
-          </div>
-        `;
+        };
+        if (chs.length <= 14) {
+          indexHtml = `
+            <div class="chapter-index">
+              <div class="chapter-index-head">目次</div>
+              <div class="chapter-index-grid">${chs.map(renderChLink).join('')}</div>
+            </div>
+          `;
+        } else {
+          const preview = chs.slice(0, 6).map((c, i) => renderChLink(c, i)).join('');
+          const rest = chs.slice(6).map((c, i) => renderChLink(c, i + 6)).join('');
+          indexHtml = `
+            <div class="chapter-index">
+              <div class="chapter-index-head">目次（共 ${chs.length} 篇）</div>
+              <div class="chapter-index-grid">${preview}</div>
+              <details class="chapter-more">
+                <summary>展开其余 ${chs.length - 6} 篇</summary>
+                <div class="chapter-index-grid" style="margin-top:6px;">${rest}</div>
+              </details>
+            </div>
+          `;
+        }
       }
 
       const titleInner = isAvail

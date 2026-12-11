@@ -373,6 +373,30 @@ a {
   flex-shrink: 0;
 }
 
+.chapter-more {
+  margin-top: 8px;
+}
+
+.chapter-more summary {
+  cursor: pointer;
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+  list-style: none;
+  display: inline-block;
+  border-bottom: 1px solid var(--rule-strong);
+  padding-bottom: 1px;
+}
+
+.chapter-more summary::-webkit-details-marker {
+  display: none;
+}
+
+.chapter-more summary:hover {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
 /* 页尾本地 EPUB 工具条（低调内敛） */
 .local-strip {
   margin-top: 28px;
