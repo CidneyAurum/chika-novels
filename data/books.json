@@ -107,14 +107,14 @@
       "author": "千佳のふりかけ",
       "cover": "assets/covers/heal-saga.png",
       "source_url": "https://ncode.syosetu.com/n7589im/",
-      "status": "coming_soon",
-      "status_label": "待译 · 共78篇",
+      "status": "available",
+      "status_label": "已译完（共78篇）",
       "chapter_count": 78,
-      "word_count_zh": 0,
-      "bilingual": false,
-      "data_url": null,
+      "word_count_zh": 521259,
+      "bilingual": true,
+      "data_url": "data/heal-saga/chapters.json",
       "synopsis": "听说转生会清空记忆，干脆求掌管轮回的佛祖把自己连人带记忆送去了异世界。既然去了异世界，顺便圆一下女体化梦想吧——没有变身魔法？那就把治愈魔法练到极致，把身体粉碎成渣再重构成女体好了！（天才主意）",
-      "note": ""
+      "note": "含逐段日文原文，阅读页可切中日对照。"
     },
     {
       "id": "goddess-inside",
