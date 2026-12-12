@@ -91,14 +91,14 @@
       "author": "千佳のふりかけ",
       "cover": "assets/covers/bright-girl.png",
       "source_url": "https://ncode.syosetu.com/n0584jj/",
-      "status": "coming_soon",
-      "status_label": "待译 · 共64篇",
+      "status": "available",
+      "status_label": "已译完（共64篇）",
       "chapter_count": 64,
-      "word_count_zh": 0,
-      "bilingual": false,
-      "data_url": null,
+      "word_count_zh": 501148,
+      "bilingual": true,
+      "data_url": "data/bright-girl/chapters.json",
       "synopsis": "星宫忧某天因为一场怪病变成了女孩子。陌生的脸、不习惯的身体、令人害羞的衣服——从男孩变成女孩的忧，还能平静地作为女孩子活下去吗？",
-      "note": ""
+      "note": "含逐段日文原文，阅读页可切中日对照。"
     },
     {
       "id": "heal-saga",
