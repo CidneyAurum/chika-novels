@@ -1,8 +1,10 @@
-import { getLocalBook } from './epub-loader.js';
+import {
+  chapterIndex, escapeHtml, getReadingProgress, loadCatalog, loadBookIndex, loadChapter
+} from './library.js';
 
 const SETTINGS_KEY = 'chika_reader_settings_v1';
 const DEFAULT_SETTINGS = {
-  theme: 'ivory',
+  theme: 'dark',
   langMode: 'zh',
   fontFamily: 'serif',
   fontSize: 18,
@@ -13,6 +15,9 @@ const DEFAULT_SETTINGS = {
 let settings = loadSettings();
 let currentBook = null;
 let currentChIdx = 0;
+let currentChapter = null;
+let pending = null;
+let saveTimer = null;
 
 function loadSettings() {
   try {
@@ -23,24 +28,29 @@ function loadSettings() {
 }
 
 function saveSettings() {
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  } catch {
+    showToast('无法保存版式设置');
+  }
 }
 
-function showToast(msg) {
+function showToast(msg, retry) {
   const el = document.getElementById('toast');
-  if (!el) return;
-  el.textContent = msg;
-  el.classList.add('show');
   clearTimeout(showToast._t);
-  showToast._t = setTimeout(() => el.classList.remove('show'), 2000);
-}
-
-function escapeHtml(s) {
-  return String(s ?? '')
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;');
+  el.textContent = msg;
+  el.classList.toggle('show', Boolean(msg));
+  el.style.pointerEvents = retry ? 'auto' : '';
+  if (retry) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = '重试';
+    button.style.cssText = 'background:none;color:inherit;border:0;text-decoration:underline;cursor:pointer';
+    button.onclick = retry;
+    el.appendChild(button);
+  } else if (msg) {
+    showToast._t = setTimeout(() => el.classList.remove('show'), 2000);
+  }
 }
 
 function sanitizeRubyHtml(str) {
@@ -80,15 +90,17 @@ function applySettings() {
     settings.fontFamily === 'sans' ? 'var(--font-sans)' : 'var(--font-serif)'
   );
 
-  document.querySelectorAll('#themeGrid .opt-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.themeVal === settings.theme);
-  });
-  document.querySelectorAll('#langModeBtns .opt-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.lang === settings.langMode);
-  });
-  document.querySelectorAll('#fontFamilyBtns .opt-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.font === settings.fontFamily);
-  });
+  for (const [group, key, value] of [
+    ['themeGrid', 'themeVal', settings.theme],
+    ['langModeBtns', 'lang', settings.langMode],
+    ['fontFamilyBtns', 'font', settings.fontFamily]
+  ]) {
+    document.querySelectorAll(`#${group} .opt-btn`).forEach(btn => {
+      const active = btn.dataset[key] === value;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
+  }
   document.getElementById('fontSizeRange').value = settings.fontSize;
   document.getElementById('fontSizeVal').textContent = `${settings.fontSize}px`;
   document.getElementById('lineHeightRange').value = settings.lineHeight;
@@ -104,26 +116,21 @@ function applySettings() {
   }
 }
 
-function saveProgress(scrollRatio = 0) {
-  if (!currentBook) return;
-  const ch = currentBook.chapters[currentChIdx];
-  if (!ch) return;
-  localStorage.setItem(
-    `chika_progress_${currentBook.book_id}`,
-    JSON.stringify({
-      ch: currentChIdx,
-      title: ch.title_zh,
-      scrollRatio: Math.max(0, Math.min(1, scrollRatio)),
-      updatedAt: Date.now()
-    })
-  );
-}
-
-function getSavedProgress(bookId) {
+function saveProgress() {
+  clearTimeout(saveTimer);
+  if (!currentChapter) return;
   try {
-    return JSON.parse(localStorage.getItem(`chika_progress_${bookId}`) || 'null');
+    localStorage.setItem(
+      `chika_progress_${currentBook.book_id}`,
+      JSON.stringify({
+        ch: currentChIdx,
+        title: currentChapter.title_zh,
+        scrollRatio: updateScrollBar(),
+        updatedAt: Date.now()
+      })
+    );
   } catch {
-    return null;
+    // Private browsing or full storage must not prevent reading.
   }
 }
 
@@ -131,24 +138,80 @@ function isSceneBreak(text) {
   return /^[＊*─—=＝\s]{1,12}$/.test(text.trim());
 }
 
-function renderChapter(idx, restoreScroll = false) {
-  if (!currentBook) return;
-  currentChIdx = Math.max(0, Math.min(currentBook.chapters.length - 1, idx));
-  const ch = currentBook.chapters[currentChIdx];
+function updatePager() {
+  const idx = pending?.idx ?? currentChIdx;
+  const last = currentBook?.chapters.length - 1;
+  document.getElementById('prevChapterBtn').disabled = !currentChapter || idx <= 0;
+  const next = document.getElementById('nextChapterBtn');
+  next.disabled = !currentChapter || idx >= last;
+  next.textContent = currentChapter && idx >= last ? '已是最新话' : '下一话 →';
+}
 
-  const url = new URL(window.location.href);
-  url.searchParams.set('book', currentBook.book_id);
-  url.searchParams.set('ch', String(currentChIdx));
-  window.history.replaceState({}, '', url);
+function turnPage(delta) {
+  if (!currentChapter) return;
+  const idx = (pending?.idx ?? currentChIdx) + delta;
+  if (idx >= 0 && idx < currentBook.chapters.length) openChapter(idx);
+}
 
+async function openChapter(target, restoreScroll = false) {
+  const idx = chapterIndex(target, currentBook.chapters.length);
+  if (pending?.idx === idx) return;
+  pending?.controller.abort();
+  showToast('');
+  const request = { idx, controller: new AbortController() };
+  pending = request;
+  updatePager();
+  const body = document.getElementById('chapterBody');
+  body.setAttribute('aria-busy', 'true');
+  try {
+    const ch = currentChapter && idx === currentChIdx
+      ? currentChapter
+      : await loadChapter(currentBook, idx, request.controller.signal);
+
+    // Commit the chapter, URL and progress together, only for the latest request.
+    if (pending !== request) return;
+    const saved = restoreScroll ? getReadingProgress(currentBook.book_id) : null;
+    const ratio = saved?.ch === idx && Number.isFinite(saved.scrollRatio) ? saved.scrollRatio : 0;
+    currentChapter = ch;
+    currentChIdx = idx;
+    const url = new URL(window.location.href);
+    url.searchParams.set('book', currentBook.book_id);
+    url.searchParams.set('ch', String(idx));
+    window.history.replaceState({}, '', url);
+    renderChapter(ratio);
+    if (!restoreScroll && !modal) {
+      document.getElementById('chapterTitle').focus({ preventScroll: true });
+    }
+  } catch (err) {
+    if (pending !== request) return;
+    if (!currentChapter) {
+      document.getElementById('chapterTitle').textContent = '读取失败';
+      body.textContent = err.message;
+    }
+    showToast('章节读取失败，', () => openChapter(idx, restoreScroll));
+  } finally {
+    if (pending === request) {
+      pending = null;
+      body.removeAttribute('aria-busy');
+      updatePager();
+    }
+  }
+}
+
+function renderChapter(scrollRatio) {
+  const ch = currentChapter;
+  if (!ch) return;
   const mode = currentBook.bilingual ? settings.langMode : 'zh';
   const mainTitle = mode === 'jp' && ch.title_jp ? ch.title_jp : ch.title_zh;
   const subTitle = mode === 'both' && ch.title_jp ? ch.title_jp : '';
 
   document.title = `${mainTitle} · ${currentBook.title_zh}`;
   document.getElementById('topBookTitle').textContent = `${currentBook.title_zh} · ${currentBook.author}`;
-  document.getElementById('topChapterTitle').textContent = mainTitle;
-  document.getElementById('chapterTitle').textContent = mainTitle;
+  for (const id of ['topChapterTitle', 'chapterTitle']) {
+    const title = document.getElementById(id);
+    title.textContent = mainTitle;
+    title.lang = mode === 'jp' && ch.title_jp ? 'ja' : 'zh-CN';
+  }
   document.getElementById('chapterSubtitle').textContent = subTitle;
 
   const bodyEl = document.getElementById('chapterBody');
@@ -165,102 +228,136 @@ function renderChapter(idx, restoreScroll = false) {
       htmlParts.push(
         `<div class="bi-block">` +
         `<p class="para-zh">${escapeHtml(zh)}</p>` +
-        `<p class="para-jp">${sanitizeRubyHtml(jp)}</p>` +
+        `<p class="para-jp" lang="ja">${sanitizeRubyHtml(jp)}</p>` +
         `</div>`
       );
     } else if (mode === 'jp' && jp) {
-      htmlParts.push(`<p class="para-jp">${sanitizeRubyHtml(jp)}</p>`);
+      htmlParts.push(`<p class="para-jp" lang="ja">${sanitizeRubyHtml(jp)}</p>`);
     } else {
       htmlParts.push(`<p class="para-zh">${escapeHtml(zh)}</p>`);
     }
   }
   bodyEl.innerHTML = htmlParts.join('\n');
 
-  const prevBtn = document.getElementById('prevChapterBtn');
-  const nextBtn = document.getElementById('nextChapterBtn');
-  prevBtn.disabled = currentChIdx <= 0;
-  nextBtn.disabled = currentChIdx >= currentBook.chapters.length - 1;
-  nextBtn.textContent = currentChIdx >= currentBook.chapters.length - 1 ? '已是最新话' : '下一话 →';
-
-  document.querySelectorAll('#tocList .toc-row').forEach((el, i) => {
-    el.classList.toggle('active', i === currentChIdx);
-  });
-
-  if (restoreScroll) {
-    const prog = getSavedProgress(currentBook.book_id);
-    if (prog && prog.ch === currentChIdx && prog.scrollRatio > 0.02) {
-      requestAnimationFrame(() => {
-        const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
-        window.scrollTo({ top: Math.round(maxScroll * prog.scrollRatio), behavior: 'instant' });
-      });
-    } else {
-      window.scrollTo({ top: 0, behavior: 'instant' });
-    }
-  } else {
-    window.scrollTo({ top: 0, behavior: 'instant' });
-    saveProgress(0);
+  for (const row of tocList.children) {
+    const active = Number(row.dataset.chIdx) === currentChIdx;
+    row.classList.toggle('active', active);
+    if (active) row.setAttribute('aria-current', 'page');
+    else row.removeAttribute('aria-current');
   }
-  updateScrollBar();
+  locateChapter();
+  scrollToRatio(scrollRatio);
+  saveProgress();
 }
 
 function renderToc() {
-  const tocList = document.getElementById('tocList');
   document.getElementById('tocTitle').textContent = `${currentBook.title_zh}（${currentBook.chapters.length} 篇）`;
+  const bookId = encodeURIComponent(currentBook.book_id);
   tocList.innerHTML = currentBook.chapters.map((ch, i) => `
-    <a class="toc-row ${i === currentChIdx ? 'active' : ''}" data-ch-idx="${i}">
+    <a class="toc-row" href="reader.html?book=${bookId}&amp;ch=${i}" data-ch-idx="${i}">
       <span>${escapeHtml(ch.title_zh)}</span>
-      ${ch.title_jp ? `<span class="toc-row-jp">${escapeHtml(ch.title_jp)}</span>` : ''}
+      ${ch.title_jp ? `<span class="toc-row-jp" lang="ja">${escapeHtml(ch.title_jp)}</span>` : ''}
     </a>
   `).join('');
-
-  tocList.querySelectorAll('.toc-row').forEach(el => {
-    el.addEventListener('click', () => {
-      const i = Number(el.dataset.chIdx);
-      closeDrawers();
-      renderChapter(i, false);
-    });
-  });
 }
 
 const backdrop = document.getElementById('drawerBackdrop');
 const tocDrawer = document.getElementById('tocDrawer');
+const tocList = document.getElementById('tocList');
 const settingsDrawer = document.getElementById('settingsDrawer');
+const tocButtons = [document.getElementById('openTocBtn'), document.getElementById('bottomTocBtn')];
+const settingsButton = document.getElementById('openSettingsBtn');
+const pageContent = document.querySelectorAll('.reader-bar, .reader-sheet, #toast');
+let modal = null;
+let opener = null;
 
-function openDrawer(drawer) {
-  closeDrawers();
-  backdrop.classList.add('open');
-  drawer.classList.add('open');
+// Move only the list. Scrolling the whole page would overwrite reading progress.
+function locateChapter() {
+  const row = tocList.querySelector('[aria-current]');
+  if (!row || tocDrawer.inert) return;
+  const listBox = tocList.getBoundingClientRect();
+  const rowBox = row.getBoundingClientRect();
+  if (rowBox.top < listBox.top || rowBox.bottom > listBox.bottom) {
+    tocList.scrollTop += rowBox.top - listBox.top - (listBox.height - rowBox.height) / 2;
+  }
 }
 
-function closeDrawers() {
-  backdrop.classList.remove('open');
-  tocDrawer.classList.remove('open');
-  settingsDrawer.classList.remove('open');
+function syncDrawers() {
+  const tocVisible = modal === tocDrawer;
+  document.body.classList.toggle('drawer-open', Boolean(modal));
+  backdrop.classList.toggle('open', Boolean(modal));
+  tocDrawer.classList.toggle('open', modal === tocDrawer);
+  settingsDrawer.classList.toggle('open', modal === settingsDrawer);
+
+  for (const button of tocButtons) {
+    button.setAttribute('aria-expanded', String(tocVisible));
+  }
+  settingsButton.setAttribute('aria-expanded', String(modal === settingsDrawer));
+  pageContent.forEach(el => { el.inert = Boolean(modal); });
+  tocDrawer.inert = !tocVisible;
+  settingsDrawer.inert = modal !== settingsDrawer;
+  locateChapter();
+}
+
+function showModal(drawer, trigger) {
+  opener = trigger;
+  modal = drawer;
+  syncDrawers();
+  const target = modal.querySelector('[aria-current]') || modal.querySelector('.drawer-close');
+  target.focus({ preventScroll: true });
+}
+
+function closeModal() {
+  if (!modal) return;
+  modal = null;
+  syncDrawers();
+  opener?.focus({ preventScroll: true });
+  opener = null;
+}
+
+function keepFocusInModal(e) {
+  const controls = [...modal.querySelectorAll('button, input, a[href]')]
+    .filter(el => !el.disabled && el.getClientRects().length);
+  const first = controls[0];
+  const last = controls[controls.length - 1];
+  if (e.target === (e.shiftKey ? first : last)) {
+    e.preventDefault();
+    (e.shiftKey ? last : first).focus();
+  }
+}
+
+function scrollToRatio(ratio) {
+  const distance = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+  window.scrollTo({ top: Math.round(distance * ratio), behavior: 'instant' });
 }
 
 function updateScrollBar() {
   const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
   const ratio = maxScroll > 0 ? Math.min(1, Math.max(0, window.scrollY / maxScroll)) : 0;
-  document.getElementById('readProgressBar').style.width = `${(ratio * 100).toFixed(1)}%`;
+  const progress = document.getElementById('readProgressBar');
+  progress.style.width = `${(ratio * 100).toFixed(1)}%`;
+  progress.setAttribute('aria-valuenow', String(Math.round(ratio * 100)));
   return ratio;
 }
 
 function bindEvents() {
-  document.getElementById('openTocBtn').addEventListener('click', () => openDrawer(tocDrawer));
-  document.getElementById('bottomTocBtn').addEventListener('click', () => openDrawer(tocDrawer));
-  document.getElementById('closeTocBtn').addEventListener('click', closeDrawers);
-  document.getElementById('openSettingsBtn').addEventListener('click', () => openDrawer(settingsDrawer));
-  document.getElementById('closeSettingsBtn').addEventListener('click', closeDrawers);
-  backdrop.addEventListener('click', closeDrawers);
+  syncDrawers();
+  tocButtons.forEach(button => button.addEventListener('click', () => showModal(tocDrawer, button)));
+  document.getElementById('closeTocBtn').addEventListener('click', closeModal);
+  settingsButton.addEventListener('click', () => showModal(settingsDrawer, settingsButton));
+  document.getElementById('closeSettingsBtn').addEventListener('click', closeModal);
+  backdrop.addEventListener('click', closeModal);
 
-  document.getElementById('prevChapterBtn').addEventListener('click', () => {
-    if (currentChIdx > 0) renderChapter(currentChIdx - 1, false);
+  tocList.addEventListener('click', e => {
+    const row = e.target.closest('.toc-row');
+    if (!row || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    closeModal();
+    openChapter(Number(row.dataset.chIdx));
   });
-  document.getElementById('nextChapterBtn').addEventListener('click', () => {
-    if (currentBook && currentChIdx < currentBook.chapters.length - 1) {
-      renderChapter(currentChIdx + 1, false);
-    }
-  });
+
+  document.getElementById('prevChapterBtn').addEventListener('click', () => turnPage(-1));
+  document.getElementById('nextChapterBtn').addEventListener('click', () => turnPage(1));
 
   document.getElementById('bilingualQuickBtn').addEventListener('click', () => {
     const order = ['zh', 'both', 'jp'];
@@ -268,7 +365,7 @@ function bindEvents() {
     settings.langMode = order[(order.indexOf(settings.langMode) + 1) % order.length];
     saveSettings();
     applySettings();
-    renderChapter(currentChIdx, true);
+    renderChapter(updateScrollBar());
     showToast(`已切换：${labels[settings.langMode]}`);
   });
 
@@ -285,7 +382,7 @@ function bindEvents() {
       settings.langMode = btn.dataset.lang;
       saveSettings();
       applySettings();
-      renderChapter(currentChIdx, true);
+      renderChapter(updateScrollBar());
     });
   });
 
@@ -313,55 +410,58 @@ function bindEvents() {
     applySettings();
   });
 
-  let saveTimer = null;
   window.addEventListener('scroll', () => {
-    const ratio = updateScrollBar();
+    updateScrollBar();
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => saveProgress(ratio), 350);
+    saveTimer = setTimeout(saveProgress, 350);
   }, { passive: true });
+  window.addEventListener('resize', () => {
+    updateScrollBar();
+    if (modal === tocDrawer) locateChapter();
+  });
+  window.addEventListener('pagehide', saveProgress);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) saveProgress();
+  });
 
   window.addEventListener('keydown', e => {
-    if (e.key === 'Escape') closeDrawers();
-    if (e.key === 'ArrowLeft' && currentChIdx > 0) renderChapter(currentChIdx - 1, false);
-    if (e.key === 'ArrowRight' && currentBook && currentChIdx < currentBook.chapters.length - 1) {
-      renderChapter(currentChIdx + 1, false);
+    if (modal) {
+      if (e.key === 'Escape') closeModal();
+      else if (e.key === 'Tab') keepFocusInModal(e);
+      return;
     }
+    if (e.altKey || e.ctrlKey || e.metaKey || e.target instanceof HTMLInputElement) return;
+    if (e.key === 'ArrowLeft') turnPage(-1);
+    if (e.key === 'ArrowRight') turnPage(1);
   });
 }
 
 async function init() {
   applySettings();
   bindEvents();
+  updatePager();
 
   const params = new URLSearchParams(window.location.search);
   const bookId = params.get('book') || 'ts-happy';
   const chParam = params.get('ch');
 
   try {
-    if (bookId.startsWith('local-')) {
-      currentBook = await getLocalBook(bookId);
-      if (!currentBook) throw new Error('本地书架里找不到这本书，请回首页重新打开。');
-    } else {
-      const catRes = await fetch('data/books.json', { cache: 'no-cache' });
-      const catalog = await catRes.json();
-      const entry = catalog.books.find(b => b.id === bookId);
-      if (!entry || !entry.data_url) throw new Error('这部作品目前还未上线译文。');
-      const bookRes = await fetch(entry.data_url, { cache: 'no-cache' });
-      currentBook = await bookRes.json();
-    }
+    const catalog = await loadCatalog();
+    const entry = catalog.books.find(b => b.id === bookId);
+    if (!entry || !entry.data_url) throw new Error('这部作品目前还未上线译文。');
+    currentBook = await loadBookIndex(entry);
 
     const hasBi = Boolean(currentBook.bilingual);
     document.getElementById('bilingualQuickBtn').hidden = !hasBi;
-    document.getElementById('langModeGroup').style.display = hasBi ? '' : 'none';
+    document.getElementById('langModeGroup').hidden = !hasBi;
 
-    const saved = getSavedProgress(currentBook.book_id);
+    const saved = getReadingProgress(currentBook.book_id);
     const startIdx = chParam !== null ? Number(chParam) : (saved?.ch ?? 0);
-    currentChIdx = Number.isFinite(startIdx) ? startIdx : 0;
-
     renderToc();
-    renderChapter(currentChIdx, true);
+    await openChapter(startIdx, true);
   } catch (err) {
     document.getElementById('chapterTitle').textContent = '读取失败';
+    showToast('作品读取失败，', () => window.location.reload());
     document.getElementById('chapterBody').innerHTML =
       `<p class="para-zh">${escapeHtml(err.message)}</p>` +
       `<p class="para-zh"><a href="index.html">返回书目</a></p>`;

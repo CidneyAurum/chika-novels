@@ -2,12 +2,14 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
+  <link rel="icon" type="image/svg+xml" href="assets/art/favicon.svg">
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>阅读 · 千佳作品中文译档</title>
   <link rel="stylesheet" href="assets/css/style.css" />
+  <link rel="stylesheet" href="assets/css/reader.css" />
 </head>
-<body data-theme="ivory">
-  <div class="reader-progress-line" id="readProgressBar"></div>
+<body class="reader-page" data-theme="dark">
+  <div class="reader-progress-line" id="readProgressBar" role="progressbar" aria-label="本篇阅读进度" aria-valuenow="0"></div>
 
   <header class="reader-bar">
     <div class="reader-bar-inner">
@@ -18,8 +20,8 @@
       </div>
       <div class="reader-bar-tools">
         <button class="tool-btn" id="bilingualQuickBtn" type="button" hidden>纯中文</button>
-        <button class="tool-btn" id="openTocBtn" type="button">目录</button>
-        <button class="tool-btn" id="openSettingsBtn" type="button">版式</button>
+        <button class="tool-btn" id="openTocBtn" aria-controls="tocDrawer" aria-haspopup="dialog" aria-expanded="false" type="button">目录</button>
+        <button class="tool-btn" id="openSettingsBtn" aria-controls="settingsDrawer" aria-expanded="false" aria-haspopup="dialog" type="button">版式</button>
       </div>
     </div>
   </header>
@@ -28,23 +30,23 @@
     <article>
       <header class="chapter-head">
         <p class="chapter-book-kicker" id="topBookTitle"></p>
-        <h1 id="chapterTitle">读取中…</h1>
-        <p class="ch-jp-sub" id="chapterSubtitle"></p>
+        <h1 id="chapterTitle" tabindex="-1">读取中…</h1>
+        <p class="ch-jp-sub" id="chapterSubtitle" lang="ja"></p>
       </header>
       <div class="chapter-body" id="chapterBody"></div>
     </article>
 
     <nav class="chapter-pager" aria-label="章节翻页">
       <button class="pager-btn pager-prev" id="prevChapterBtn" type="button">← 上一话</button>
-      <button class="pager-btn pager-mid" id="bottomTocBtn" type="button">目录</button>
+      <button class="pager-btn pager-mid" id="bottomTocBtn" aria-controls="tocDrawer" aria-haspopup="dialog" aria-expanded="false" type="button">目录</button>
       <button class="pager-btn pager-next" id="nextChapterBtn" type="button">下一话 →</button>
     </nav>
   </main>
 
-  <div class="drawer-mask" id="drawerBackdrop"></div>
+  <div class="drawer-mask" id="drawerBackdrop" aria-hidden="true"></div>
 
   <!-- 目录 -->
-  <aside class="drawer drawer-left" id="tocDrawer" aria-label="目录">
+  <aside class="drawer toc-dialog" id="tocDrawer" role="dialog" aria-modal="true" aria-label="目录" inert>
     <div class="drawer-head">
       <span id="tocTitle">目录</span>
       <button class="drawer-close" id="closeTocBtn" type="button" aria-label="关闭">✕</button>
@@ -53,7 +55,7 @@
   </aside>
 
   <!-- 版式设置 -->
-  <aside class="drawer drawer-right" id="settingsDrawer" aria-label="版式">
+  <aside class="drawer drawer-right" id="settingsDrawer" role="dialog" aria-modal="true" inert aria-label="版式">
     <div class="drawer-head">
       <span>版式</span>
       <button class="drawer-close" id="closeSettingsBtn" type="button" aria-label="关闭">✕</button>
@@ -63,7 +65,7 @@
         <div class="opt-label"><span>纸色</span></div>
         <div class="opt-grid-2" id="themeGrid">
           <button type="button" class="opt-btn" data-theme-val="ivory">
-            <span class="paper-dot" style="background:#f4f1ea;"></span>米白
+            <span class="paper-dot" style="background:#f7f7fa;"></span>米白
           </button>
           <button type="button" class="opt-btn" data-theme-val="sage">
             <span class="paper-dot" style="background:#dce5dc;"></span>青瓷
@@ -72,12 +74,12 @@
             <span class="paper-dot" style="background:#ede4d3;"></span>旧纸
           </button>
           <button type="button" class="opt-btn" data-theme-val="dark">
-            <span class="paper-dot" style="background:#161718;"></span>墨夜
+            <span class="paper-dot" style="background:#141c31;"></span>墨夜
           </button>
         </div>
       </div>
 
-      <div class="opt-block" id="langModeGroup">
+      <div class="opt-block" id="langModeGroup" hidden>
         <div class="opt-label"><span>语言</span></div>
         <div class="opt-grid-3" id="langModeBtns">
           <button type="button" class="opt-btn" data-lang="zh">中文</button>
@@ -98,7 +100,7 @@
         <div class="opt-label"><span>字号</span><span id="fontSizeVal">18px</span></div>
         <div class="opt-range">
           <span>小</span>
-          <input type="range" id="fontSizeRange" min="15" max="25" step="1" value="18" />
+          <input type="range" id="fontSizeRange" aria-label="字号" min="15" max="25" step="1" value="18" />
           <span>大</span>
         </div>
       </div>
@@ -107,7 +109,7 @@
         <div class="opt-label"><span>行距</span><span id="lineHeightVal">1.9</span></div>
         <div class="opt-range">
           <span>紧</span>
-          <input type="range" id="lineHeightRange" min="1.5" max="2.3" step="0.1" value="1.9" />
+          <input type="range" id="lineHeightRange" aria-label="行距" min="1.5" max="2.3" step="0.1" value="1.9" />
           <span>宽</span>
         </div>
       </div>
@@ -116,18 +118,18 @@
         <div class="opt-label"><span>页宽</span><span id="widthVal">680px</span></div>
         <div class="opt-range">
           <span>窄</span>
-          <input type="range" id="widthRange" min="540" max="920" step="20" value="680" />
+          <input type="range" id="widthRange" aria-label="页宽" min="540" max="920" step="20" value="680" />
           <span>宽</span>
         </div>
       </div>
 
       <div class="opt-hint">
-        快捷键：← / → 翻页，Esc 关闭侧栏。
+        快捷键：← / → 翻页，Esc 关闭目录或版式。
       </div>
     </div>
   </aside>
 
-  <div class="toast" id="toast"></div>
+  <div class="toast" id="toast" role="status"></div>
 
   <script type="module" src="assets/js/reader.js"></script>
 </body>

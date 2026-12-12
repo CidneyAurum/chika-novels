@@ -1,52 +1,60 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta charset="utf-8">
+  <link rel="icon" type="image/svg+xml" href="assets/art/favicon.svg">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#131b30">
   <title>千佳作品中文译档</title>
-  <meta name="description" content="千佳（千佳の八丁味噌 / 千佳のふりかけ）作品非营利个人中文汉化与阅读归档。" />
-  <link rel="stylesheet" href="assets/css/style.css" />
+  <meta name="description" content="千佳作品个人中文译档，收录中文译文与日文原文，支持逐段对照与日文振假名。">
+  <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/catalog.css">
 </head>
-<body data-theme="ivory">
-  <div class="page-shell">
-    <header class="masthead">
-      <div class="masthead-row">
-        <h1 class="site-name"><a href="index.html">千佳作品中文译档</a></h1>
-        <nav class="site-nav" aria-label="站点导航">
-          <a class="nav-link" href="https://mypage.syosetu.com/3169002/" target="_blank" rel="noopener noreferrer">なろう 作者页 ↗</a>
-          <button id="homeThemeToggle" class="nav-link" type="button">夜间</button>
-        </nav>
+<body class="home" data-theme="dark">
+  <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="bookmark" viewBox="0 0 24 24"><path d="M5.5 20.8V4.5a1.5 1.5 0 0 1 1.5-1.5h10a1.5 1.5 0 0 1 1.5 1.5v16.3L12 16.5z"/></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+    <symbol id="moon" viewBox="0 0 24 24"><path d="M20.8 13A9 9 0 1 1 11 3.2 7.5 7.5 0 0 0 20.8 13Z"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+  </svg>
+  <div class="wallpaper" aria-hidden="true"></div>
+  <header class="masthead">
+    <div class="wrap masthead-row">
+      <h1 class="brand"><a href="index.html">千佳<span>作品中文译档</span></a></h1>
+      <a class="author" href="https://mypage.syosetu.com/3169002/" target="_blank" rel="noopener noreferrer">作者主页<svg class="icon" aria-hidden="true"><use href="#external"/></svg></a>
+      <button id="homeThemeToggle" type="button" aria-label="切换至日间"><svg class="icon" aria-hidden="true"><use href="#sun"/></svg></button>
+    </div>
+  </header>
+  <main class="wrap catalog">
+    <div class="catalog-bar">
+      <nav class="sections" aria-label="书架导航">
+        <a href="#all" data-view="all" aria-current="page">全部作品<span id="bookCount" aria-live="polite"></span></a>
+        <a href="#saved" data-view="saved">我的收藏</a>
+        <a href="#history" data-view="history">阅读记录</a>
+      </nav>
+      <div class="language" role="group" aria-label="首选阅读语言">
+        <button type="button" data-lang="zh" aria-pressed="true">中文</button>
+        <button type="button" data-lang="both" aria-pressed="false">对照</button>
+        <button type="button" data-lang="jp" aria-pressed="false">日文</button>
       </div>
-      <p class="masthead-note">
-        千佳（千佳の八丁味噌 / 千佳のふりかけ）连载作品的个人中文译档。看完了记得去 なろう 原址给作者点个收藏或留句话。
-      </p>
-    </header>
-
-    <main>
-      <div class="section-label">
-        <span>书目</span>
-        <span class="meta-right" id="catalogMeta">读取中…</span>
-      </div>
-
-      <section class="book-list" id="bookGrid" aria-label="书目列表"></section>
-
-      <section class="local-strip" id="dropzone" aria-label="本地 EPUB 阅读">
-        <div class="local-strip-row">
-          <span class="local-strip-text">手头有 EPUB？直接拖到这里打开（仅存在浏览器本地，不上传）。</span>
-          <input type="file" id="epubInput" accept=".epub" multiple hidden />
-          <button type="button" class="local-pick-btn" id="pickEpubBtn">打开本地 EPUB</button>
-        </div>
-        <div class="local-items" id="localBookList"></div>
-      </section>
-    </main>
-
-    <footer class="colophon">
-      原作版权归千佳（<a href="https://mypage.syosetu.com/3169002/" target="_blank" rel="noopener noreferrer">小説家になろう</a>）所有。本站仅作个人无偿交流，不转载其他译者版本。
-    </footer>
-  </div>
-
-  <div class="toast" id="toast"></div>
-
+      <label class="search">
+        <svg class="icon" aria-hidden="true"><use href="#search"/></svg>
+        <input type="search" id="catalogSearch" aria-label="搜索书名" placeholder="搜索中日文书名" autocomplete="off">
+        <kbd>Ctrl K</kbd>
+      </label>
+    </div>
+    <a id="continue" class="resume" hidden></a>
+    <section id="bookGrid" aria-label="在线书目" aria-busy="true"></section>
+    <div id="empty" class="empty" role="status" hidden></div>
+    <noscript>请启用 JavaScript 查看书目和阅读作品。</noscript>
+  </main>
+  <footer class="wrap foot">
+    <span>原作 © 千佳　个人无偿译档</span>
+    <span id="catalogMeta"></span>
+  </footer>
+  <div class="toast" id="toast" role="status"></div>
   <script type="module" src="assets/js/app.js"></script>
 </body>
 </html>

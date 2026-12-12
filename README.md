@@ -1,48 +1,49 @@
-# 千佳作品中文站（GitHub Pages 在线阅读器）
+# 千佳作品中文译档
 
-本仓库为 **千佳（千佳の八丁味噌 / 千佳のふりかけ）** 作品的非营利授权中文在线阅读站，采用纯静态网页构建（零构建步骤、零外部 CDN 依赖），推送至 GitHub 即可直接通过 GitHub Pages 访问。
+千佳作品的非营利中文阅读站。前端只有静态 HTML、CSS、JavaScript 和本地资源，无需后端服务。首页先显示书目，展开作品目录时再加载该书的轻量目录。阅读页按章请求正文，支持中文、日文和中日逐段对照，保留日文振假名。
 
-## 核心功能
+- 首页使用立体书架。点击书本可查看简介、收藏作品或选择章节，支持按中日文书名搜索。收藏只保存在当前浏览器。
+- 首次访问默认使用夜间主题。阅读页使用纯色背景和居中的单栏正文，点顶部或章末的「目录」可跳章。纸色、字体、字号、行距和页宽均可调整。
+- 原有在线作品的章节链接保持有效，例如 `reader.html?book=ts-happy&ch=0` 中的 `ch` 从 0 开始。
+- 阅读进度和版式偏好保存在当前浏览器的 `localStorage`。
 
-- **在线精译书架**：已内置《TS娘今天也很幸福》全 11 话（序章 + 第 1～10 话）原创精译中文及逐段对齐日文原版。
-- **中日双语对照**：阅读页支持一键切换「纯中文 / 中日对照 / 纯日文」，保留日文振假名（Ruby）显示。
-- **舒适阅读体验**：提供 4 套护眼主题（纸白 / 护眼青绿 / 羊皮纸 / 深夜暗黑）、宋体/黑体切换、字号/行距/版心宽度调节、侧边目录、键盘 `←`/`→` 翻页及阅读进度自动记忆。
-- **本地 EPUB 私人书架**：首页支持直接拖入个人本地 `.epub` 文件，纯浏览器端解压并保存至 `IndexedDB`（不上传服务器），随时在线排版阅读。
+## 本地预览
 
-## 一键部署到 GitHub Pages
+在仓库根目录使用 Python 3.9 或更高版本运行以下命令。生成和校验书库只用到 Python 标准库。
 
-1. 在 GitHub 上新建一个公开仓库（例如 `chika-novels`）。
-2. 在本目录（`d:\千佳\chika-reader-site`）打开终端并执行：
-
-```bash
-git init
-git branch -M main
-git add .
-git commit -m "Initial release: 千佳作品中文站"
-git remote add origin https://github.com/<你的GitHub用户名>/<仓库名>.git
-git push -u origin main
+```sh
+python scripts/build_library.py
+python scripts/build_library.py --check
+python -m http.server 8080 --bind 127.0.0.1
 ```
 
-3. 打开 GitHub 仓库的 **Settings → Pages**：
-   - 将 **Source** 设置为 **GitHub Actions**（本仓库已自带 `.github/workflows/pages.yml`）。
-   - 等待约 1 分钟部署完成后，即可通过 `https://<你的GitHub用户名>.github.io/<仓库名>/` 在线访问！
+打开 [本地首页](http://127.0.0.1:8080/)。`data/generated/<id>/toc.json` 是轻量目录，`1.json` 是第 1 篇正文。生成文件无需提交。若本地尚未生成目录，阅读器会回退到整书数据。
 
-## 本地预览方式
+## 维护书库
 
-直接双击 `index.html` 可能受浏览器 `file://` 跨域限制无法读取 JSON，建议使用 Python 启动本地静态服务器：
+封面根据书名和作者自动排版。可在 `assets/js/app.js` 的 `bindings` 中按作品 ID 设置封面底色和逐行字数。首页的头像背景为 `assets/art/avatar.webp`，虚化与位置在 `assets/css/catalog.css` 中调整。
 
-```bash
-python -m http.server 8080
+编辑 `data/books.json` 中的书目和 `data/<id>/chapters.json` 中的整书数据后，重新执行上面的生成与校验命令。保留已有作品 ID 和章节顺序，以便旧链接和进度继续对应原章节。
+
+也可以从 EPUB 更新已登记的作品。首次使用时安装 `beautifulsoup4`。新作需先在书目中登记唯一的 `id`。导入会覆盖该 ID 的整书数据，更新书目并自动生成分章文件。
+
+```sh
+python -m pip install beautifulsoup4
+python scripts/import_epub.py --id ts-happy --zh "中文译本.epub" --jp "日文原版.epub"
+python scripts/build_library.py --check
 ```
 
-然后浏览器打开 `http://localhost:8080`。
+`--jp` 可省略。中日章节数不一致时会关闭整本书的对照模式。某章的中日段落数不一致时，该章只保留中文。提交前请核对导入结果。
 
-## 更新新章节 / 导入新书
+## 发布
 
-后续翻译完新章节或新作品并打包为 EPUB 后，只需运行一次导入脚本：
+将 GitHub Pages 的来源设为 GitHub Actions。推送到 `main` 或手动触发 [Pages 工作流](.github/workflows/pages.yml) 后，工作流会生成并校验 `_site/`，再发布该目录。
 
-```bash
-python scripts/import_epub.py --id ts-happy --zh "..\TS娘今天也很幸福 - 千佳の八丁味噌.epub" --jp "..\TS娘は今日も幸福.epub"
+本地复现发布流程时，选用尚不存在的输出目录。
+
+```sh
+python scripts/build_library.py --site _site
+python scripts/build_library.py --site _site --check
 ```
 
-提交并 `git push` 后，GitHub Pages 会自动更新上线。
+发布包包含两个页面、样式、脚本、`assets/art/` 下的首页图像资源、精简书目、目录与单章正文。源库中的整书文件、封面和书目封面字段均保留在仓库中，不随网页发布。

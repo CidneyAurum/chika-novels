@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""
+r"""
 将已获授权的中文 EPUB（以及可选的日文原版 EPUB）一键导入千佳作品中文站 data/<book_id>/chapters.json。
 
 用法示例：
@@ -12,6 +12,11 @@ from datetime import date
 from pathlib import Path
 from bs4 import BeautifulSoup
 import xml.etree.ElementTree as ET
+
+if __package__:
+    from .build_library import build_library
+else:
+    from build_library import build_library
 
 SITE_ROOT = Path(__file__).resolve().parent.parent
 
@@ -123,6 +128,7 @@ def main():
                 b['data_url'] = f'data/{args.id}/chapters.json'
                 b['status_label'] = f'已译（共 {len(out_chapters)} 篇）'
         cat_path.write_text(json.dumps(cat, ensure_ascii=False, indent=2), encoding='utf-8')
+        build_library()
 
     print(f'成功导入 {args.id}：{len(out_chapters)} 话，中日对照={bilingual} -> {out_json}')
 
