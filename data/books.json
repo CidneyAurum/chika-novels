@@ -59,14 +59,14 @@
       "author": "千佳のふりかけ",
       "cover": "assets/covers/lying-mirror.png",
       "source_url": "https://ncode.syosetu.com/n3639kk/",
-      "status": "coming_soon",
-      "status_label": "待译 · 共42篇",
+      "status": "available",
+      "status_label": "已译完（共42篇）",
       "chapter_count": 42,
-      "word_count_zh": 0,
-      "bilingual": false,
-      "data_url": null,
+      "word_count_zh": 200179,
+      "bilingual": true,
+      "data_url": "data/lying-mirror/chapters.json",
       "synopsis": "小学四年级的夏天，瑠璃川理仁在突如其来的高烧与剧痛中醒来时，已不再是“男孩”。患上不可逆的罕见疾病「雄性变体症」后，户籍被改为女性，旧名被抹去，取而代之的是「理子」。从不说谎的镜子映出的残酷现实，每天清晨都在静静侵蚀着理子的心。",
-      "note": ""
+      "note": "含逐段日文原文，阅读页可切中日对照。"
     },
     {
       "id": "ts-omajinai",
