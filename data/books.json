@@ -75,14 +75,14 @@
       "author": "千佳のふりかけ",
       "cover": "assets/covers/ts-omajinai.png",
       "source_url": "https://ncode.syosetu.com/n1979io/",
-      "status": "coming_soon",
-      "status_label": "待译 · 共62篇",
+      "status": "available",
+      "status_label": "已译完（共62篇）",
       "chapter_count": 62,
-      "word_count_zh": 0,
-      "bilingual": false,
-      "data_url": null,
+      "word_count_zh": 406382,
+      "bilingual": true,
+      "data_url": "data/ts-omajinai/chapters.json",
       "synopsis": "因性决定基因异常在青春期发生性转换的冬浦小依，在骤变的环境与同学欺凌下封闭了内心。为了逃离故乡，她报考了远方的高中准备重启人生，谁知同班里竟然有个小学时期的旧相识……",
-      "note": ""
+      "note": "含逐段日文原文，阅读页可切中日对照。"
     },
     {
       "id": "bright-girl",
