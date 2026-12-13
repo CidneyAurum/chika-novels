@@ -2,7 +2,7 @@
   "site_title": "千佳作品中文译档",
   "author_name": "千佳",
   "author_url": "https://mypage.syosetu.com/3169002/",
-  "updated_at": "2026-12-12",
+  "updated_at": "2026-12-13",
   "books": [
     {
       "id": "ts-happy",
@@ -123,14 +123,14 @@
       "author": "千佳のふりかけ",
       "cover": "assets/covers/goddess-inside.png",
       "source_url": "https://ncode.syosetu.com/n2389jo/",
-      "status": "coming_soon",
-      "status_label": "待译 · 共76篇",
+      "status": "available",
+      "status_label": "已译完（共76篇）",
       "chapter_count": 76,
-      "word_count_zh": 0,
-      "bilingual": false,
-      "data_url": null,
+      "word_count_zh": 526475,
+      "bilingual": true,
+      "data_url": "data/goddess-inside/chapters.json",
       "synopsis": "直截了当地说，就是来世的我突然恢复了前世记忆的故事。来世的我竟是被称为『复仇女神阿莱克托拉』的邪神，战败数千年后被人当作战争兵器复活了——偏偏钻进这具女神躯壳里的灵魂，正是前世的我！",
-      "note": ""
+      "note": "含逐段日文原文，阅读页可切中日对照。"
     }
   ]
 }
