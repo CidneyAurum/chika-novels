@@ -6,6 +6,7 @@
 
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -289,6 +290,46 @@ class SiteTest(unittest.TestCase):
         expect(find("body")).not_to_contain_text("EPUB")
         check_width()
         self.assertEqual(errors, [])
+
+    def test_share(self):
+        context = self.browser.new_context(viewport={"width": 375, "height": 812}, is_mobile=True, has_touch=True)
+        try:
+            page = context.new_page()
+            errors = []
+            page.on("pageerror", lambda err: errors.append(str(err)))
+            find = page.locator
+
+            # 1. 首页带 ?book= 参数自动打开书目详情，且包含分享按键
+            page.goto(f"{self.url}index.html?book={BOOK}")
+            dialog = find(f"#info-{BOOK}[open]")
+            expect(dialog).to_be_visible()
+            share_book_btn = dialog.locator(f'[data-share="{BOOK}"]')
+            expect(share_book_btn).to_be_visible()
+            share_book_btn.click()
+            expect(find("#toast")).to_be_visible()
+
+            # 2. 阅读页顶栏「分享」按键打开弹窗，展示当前段落摘录并可复制
+            page.goto(f"{self.url}{READ}6&p=48-49")
+            expect(find("#chapterBody .para-focus")).to_have_count(2)
+            expect(find('#chapterBody [data-p="48"]')).to_have_class(re.compile(r"para-focus"))
+            expect(find('#chapterBody [data-p="49"]')).to_have_class(re.compile(r"para-focus"))
+            self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+
+            find("#openShareBtn").click()
+            expect(find("#shareDrawer")).to_be_visible()
+            expect(find("#shareQuote")).not_to_be_empty()
+            find("#copyPassageBtn").click()
+            expect(find("#shareDrawer")).to_be_hidden()
+            expect(find("#toast")).to_contain_text("已复制")
+
+            find("#openShareBtn").click()
+            expect(find("#shareDrawer")).to_be_visible()
+            page.keyboard.press("Escape")
+            expect(find("#shareDrawer")).to_be_hidden()
+            expect(find("#openShareBtn")).to_be_focused()
+            self.assertEqual(errors, [])
+        finally:
+            context.close()
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 import {
-  chapterIndex, escapeHtml, getReadingProgress, loadCatalog, loadBookIndex, loadChapter
+  chapterIndex, copyText, escapeHtml, getReadingProgress, loadCatalog, loadBookIndex, loadChapter, parseParaRange
 } from './library.js';
 
 const SETTINGS_KEY = 'chika_reader_settings_v1';
@@ -18,6 +18,8 @@ let currentChIdx = 0;
 let currentChapter = null;
 let pending = null;
 let saveTimer = null;
+let activeShare = null;
+let pendingFocusRange = null;
 
 function loadSettings() {
   try {
@@ -153,11 +155,12 @@ function turnPage(delta) {
   if (idx >= 0 && idx < currentBook.chapters.length) openChapter(idx);
 }
 
-async function openChapter(target, restoreScroll = false) {
+async function openChapter(target, restoreScroll = false, focusRange = null) {
   const idx = chapterIndex(target, currentBook.chapters.length);
   if (pending?.idx === idx) return;
   pending?.controller.abort();
   showToast('');
+  hideSelectionBar();
   const request = { idx, controller: new AbortController() };
   pending = request;
   updatePager();
@@ -170,13 +173,22 @@ async function openChapter(target, restoreScroll = false) {
 
     // Commit the chapter, URL and progress together, only for the latest request.
     if (pending !== request) return;
-    const saved = restoreScroll ? getReadingProgress(currentBook.book_id) : null;
+    const saved = restoreScroll && !focusRange ? getReadingProgress(currentBook.book_id) : null;
     const ratio = saved?.ch === idx && Number.isFinite(saved.scrollRatio) ? saved.scrollRatio : 0;
     currentChapter = ch;
     currentChIdx = idx;
+    pendingFocusRange = focusRange ? parseParaRange(focusRange, ch.paragraphs.length) : null;
     const url = new URL(window.location.href);
     url.searchParams.set('book', currentBook.book_id);
     url.searchParams.set('ch', String(idx));
+    if (pendingFocusRange) {
+      const pVal = pendingFocusRange.start === pendingFocusRange.end
+        ? String(pendingFocusRange.start)
+        : `${pendingFocusRange.start}-${pendingFocusRange.end}`;
+      url.searchParams.set('p', pVal);
+    } else {
+      url.searchParams.delete('p');
+    }
     window.history.replaceState({}, '', url);
     renderChapter(ratio);
     if (!restoreScroll && !modal) {
@@ -188,7 +200,7 @@ async function openChapter(target, restoreScroll = false) {
       document.getElementById('chapterTitle').textContent = '读取失败';
       body.textContent = err.message;
     }
-    showToast('章节读取失败，', () => openChapter(idx, restoreScroll));
+    showToast('章节读取失败，', () => openChapter(idx, restoreScroll, focusRange));
   } finally {
     if (pending === request) {
       pending = null;
@@ -217,24 +229,25 @@ function renderChapter(scrollRatio) {
   const bodyEl = document.getElementById('chapterBody');
   const htmlParts = [];
 
-  for (const p of ch.paragraphs) {
+  for (let i = 0; i < ch.paragraphs.length; i++) {
+    const p = ch.paragraphs[i];
     const zh = p.zh || '';
     const jp = p.jp || '';
     if (isSceneBreak(zh) || (mode === 'jp' && isSceneBreak(jp))) {
-      htmlParts.push(`<p class="scene-break">＊ ＊ ＊</p>`);
+      htmlParts.push(`<p class="scene-break" data-p="${i}">＊ ＊ ＊</p>`);
       continue;
     }
     if (mode === 'both' && jp) {
       htmlParts.push(
-        `<div class="bi-block">` +
+        `<div class="bi-block" data-p="${i}">` +
         `<p class="para-zh">${escapeHtml(zh)}</p>` +
         `<p class="para-jp" lang="ja">${sanitizeRubyHtml(jp)}</p>` +
         `</div>`
       );
     } else if (mode === 'jp' && jp) {
-      htmlParts.push(`<p class="para-jp" lang="ja">${sanitizeRubyHtml(jp)}</p>`);
+      htmlParts.push(`<p class="para-jp" data-p="${i}" lang="ja">${sanitizeRubyHtml(jp)}</p>`);
     } else {
-      htmlParts.push(`<p class="para-zh">${escapeHtml(zh)}</p>`);
+      htmlParts.push(`<p class="para-zh" data-p="${i}">${escapeHtml(zh)}</p>`);
     }
   }
   bodyEl.innerHTML = htmlParts.join('\n');
@@ -246,7 +259,12 @@ function renderChapter(scrollRatio) {
     else row.removeAttribute('aria-current');
   }
   locateChapter();
-  scrollToRatio(scrollRatio);
+  if (pendingFocusRange) {
+    applyFocusRange(pendingFocusRange);
+    pendingFocusRange = null;
+  } else {
+    scrollToRatio(scrollRatio);
+  }
   saveProgress();
 }
 
@@ -265,11 +283,151 @@ const backdrop = document.getElementById('drawerBackdrop');
 const tocDrawer = document.getElementById('tocDrawer');
 const tocList = document.getElementById('tocList');
 const settingsDrawer = document.getElementById('settingsDrawer');
+const shareDrawer = document.getElementById('shareDrawer');
+const selectionBar = document.getElementById('selectionShareBar');
 const tocButtons = [document.getElementById('openTocBtn'), document.getElementById('bottomTocBtn')];
 const settingsButton = document.getElementById('openSettingsBtn');
-const pageContent = document.querySelectorAll('.reader-bar, .reader-sheet, #toast');
+const shareButton = document.getElementById('openShareBtn');
+const pageContent = document.querySelectorAll('.reader-bar, .reader-sheet, #toast, #selectionShareBar');
 let modal = null;
 let opener = null;
+
+function applyFocusRange(range) {
+  const bodyEl = document.getElementById('chapterBody');
+  let firstEl = null;
+  for (let i = range.start; i <= range.end; i++) {
+    const el = bodyEl.querySelector(`[data-p="${i}"]`);
+    if (el) {
+      el.classList.add('para-focus');
+      if (!firstEl) firstEl = el;
+    }
+  }
+  if (firstEl) {
+    const rect = firstEl.getBoundingClientRect();
+    const targetTop = Math.max(0, window.scrollY + rect.top - Math.round(window.innerHeight * 0.28));
+    window.scrollTo({ top: targetTop, behavior: 'instant' });
+  }
+}
+
+function buildShareUrl(range = null) {
+  const u = new URL('reader.html', window.location.href);
+  u.searchParams.set('book', currentBook.book_id);
+  u.searchParams.set('ch', String(currentChIdx));
+  if (range) {
+    u.searchParams.set('p', range.start === range.end ? String(range.start) : `${range.start}-${range.end}`);
+  }
+  return u.href;
+}
+
+function clipExcerpt(text, max = 140) {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  return clean.length > max ? clean.slice(0, max - 1) + '…' : clean;
+}
+
+function findParaNode(node) {
+  const el = node?.nodeType === Node.ELEMENT_NODE ? node : node?.parentElement;
+  return el?.closest('#chapterBody [data-p]') || null;
+}
+
+function getSelectedPassage() {
+  const sel = window.getSelection();
+  if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
+  const text = sel.toString().trim();
+  if (!text) return null;
+  const r = sel.getRangeAt(0);
+  const startNode = findParaNode(r.startContainer);
+  const endNode = findParaNode(r.endContainer);
+  if (!startNode && !endNode) return null;
+  const a = Number((startNode || endNode).dataset.p);
+  const b = Number((endNode || startNode).dataset.p);
+  if (!Number.isSafeInteger(a) || !Number.isSafeInteger(b)) return null;
+  const rect = r.getBoundingClientRect();
+  return {
+    text: clipExcerpt(text, 180),
+    range: { start: Math.min(a, b), end: Math.max(a, b) },
+    rect,
+    isSelection: true
+  };
+}
+
+function getVisiblePassage() {
+  if (!currentChapter) return null;
+  const bodyEl = document.getElementById('chapterBody');
+  const threshold = Math.min(180, window.innerHeight * 0.28);
+  const blocks = [...bodyEl.querySelectorAll('[data-p]')];
+  let chosen = blocks.find(el => !el.classList.contains('scene-break') && el.getBoundingClientRect().bottom > threshold);
+  if (!chosen) chosen = blocks.find(el => !el.classList.contains('scene-break')) || blocks[0];
+  if (!chosen) return null;
+  const idx = Number(chosen.dataset.p);
+  const p = currentChapter.paragraphs[idx];
+  const mode = currentBook.bilingual ? settings.langMode : 'zh';
+  const rawText = mode === 'jp' && p?.jp ? chosen.textContent : (p?.zh || chosen.textContent || '');
+  return {
+    text: clipExcerpt(rawText, 140),
+    range: { start: idx, end: idx },
+    isSelection: false
+  };
+}
+
+function hideSelectionBar() {
+  selectionBar.hidden = true;
+}
+
+function updateSelectionBar() {
+  if (modal || !currentChapter) {
+    hideSelectionBar();
+    return;
+  }
+  const picked = getSelectedPassage();
+  if (!picked || (picked.rect.width === 0 && picked.rect.height === 0)) {
+    hideSelectionBar();
+    return;
+  }
+  activeShare = picked;
+  selectionBar.hidden = false;
+  const bw = selectionBar.offsetWidth || 156;
+  const bh = selectionBar.offsetHeight || 38;
+  const left = Math.max(12, Math.min(window.innerWidth - bw - 12, picked.rect.left + picked.rect.width / 2 - bw / 2));
+  const preferTop = picked.rect.top - bh - 10;
+  const top = preferTop >= 64 ? preferTop : Math.min(window.innerHeight - bh - 12, picked.rect.bottom + 10);
+  selectionBar.style.left = `${Math.round(left)}px`;
+  selectionBar.style.top = `${Math.round(top)}px`;
+}
+
+function openShareModal(trigger, preset = null) {
+  if (!currentBook || !currentChapter) return;
+  hideSelectionBar();
+  activeShare = preset || getSelectedPassage() || getVisiblePassage();
+  const label = document.getElementById('shareRangeLabel');
+  const quoteEl = document.getElementById('shareQuote');
+  const srcEl = document.getElementById('shareSource');
+  const nativeBtn = document.getElementById('nativeShareBtn');
+  const titleStr = `《${currentBook.title_zh}》${currentChapter.title_zh}`;
+
+  if (activeShare) {
+    label.textContent = activeShare.isSelection
+      ? '已选段落摘录（对方点开后自动定位并高亮此处）'
+      : '当前位置摘录（对方点开后自动定位到此处）';
+    quoteEl.textContent = activeShare.text;
+    quoteEl.hidden = false;
+  } else {
+    label.textContent = '分享本话链接';
+    quoteEl.textContent = '';
+    quoteEl.hidden = true;
+  }
+  srcEl.textContent = `—— ${titleStr}`;
+  nativeBtn.hidden = typeof navigator.share !== 'function';
+  showModal(shareDrawer, trigger);
+}
+
+function formatPassageShare(info) {
+  const titleStr = `《${currentBook.title_zh}》${currentChapter.title_zh}`;
+  const shareUrl = buildShareUrl(info?.range || null);
+  if (info?.text) {
+    return `「${info.text}」\n——${titleStr}\n${shareUrl}`;
+  }
+  return `${titleStr}\n${shareUrl}`;
+}
 
 // Move only the list. Scrolling the whole page would overwrite reading progress.
 function locateChapter() {
@@ -284,18 +442,22 @@ function locateChapter() {
 
 function syncDrawers() {
   const tocVisible = modal === tocDrawer;
+  const shareVisible = modal === shareDrawer;
   document.body.classList.toggle('drawer-open', Boolean(modal));
   backdrop.classList.toggle('open', Boolean(modal));
-  tocDrawer.classList.toggle('open', modal === tocDrawer);
+  tocDrawer.classList.toggle('open', tocVisible);
   settingsDrawer.classList.toggle('open', modal === settingsDrawer);
+  shareDrawer.classList.toggle('open', shareVisible);
 
   for (const button of tocButtons) {
     button.setAttribute('aria-expanded', String(tocVisible));
   }
   settingsButton.setAttribute('aria-expanded', String(modal === settingsDrawer));
+  shareButton.setAttribute('aria-expanded', String(shareVisible));
   pageContent.forEach(el => { el.inert = Boolean(modal); });
   tocDrawer.inert = !tocVisible;
   settingsDrawer.inert = modal !== settingsDrawer;
+  shareDrawer.inert = !shareVisible;
   locateChapter();
 }
 
@@ -346,7 +508,55 @@ function bindEvents() {
   document.getElementById('closeTocBtn').addEventListener('click', closeModal);
   settingsButton.addEventListener('click', () => showModal(settingsDrawer, settingsButton));
   document.getElementById('closeSettingsBtn').addEventListener('click', closeModal);
+  shareButton.addEventListener('click', () => openShareModal(shareButton));
+  document.getElementById('closeShareBtn').addEventListener('click', closeModal);
   backdrop.addEventListener('click', closeModal);
+
+  document.getElementById('copyPassageBtn').addEventListener('click', async () => {
+    const ok = await copyText(formatPassageShare(activeShare));
+    closeModal();
+    showToast(ok ? '已复制选段与定位链接' : '复制失败，请手动复制');
+  });
+  document.getElementById('copyChapterBtn').addEventListener('click', async () => {
+    const titleStr = `《${currentBook.title_zh}》${currentChapter.title_zh}`;
+    const ok = await copyText(`${titleStr}\n${buildShareUrl(null)}`);
+    closeModal();
+    showToast(ok ? '已复制本话链接' : '复制失败，请手动复制');
+  });
+  document.getElementById('nativeShareBtn').addEventListener('click', async () => {
+    if (!navigator.share) return;
+    const titleStr = `《${currentBook.title_zh}》${currentChapter.title_zh}`;
+    const shareUrl = buildShareUrl(activeShare?.range || null);
+    const quote = activeShare?.text ? `「${activeShare.text}」\n——${titleStr}` : titleStr;
+    try {
+      await navigator.share({ title: titleStr, text: quote, url: shareUrl });
+      closeModal();
+    } catch {
+      // User cancelled native share sheet.
+    }
+  });
+
+  selectionBar.addEventListener('mousedown', e => e.preventDefault());
+  document.getElementById('selCopyBtn').addEventListener('click', async () => {
+    const info = getSelectedPassage() || activeShare;
+    hideSelectionBar();
+    window.getSelection()?.removeAllRanges();
+    const ok = await copyText(formatPassageShare(info));
+    showToast(ok ? '已复制选段与定位链接' : '复制失败，请手动复制');
+  });
+  document.getElementById('selOpenShareBtn').addEventListener('click', () => {
+    const info = getSelectedPassage() || activeShare;
+    openShareModal(shareButton, info);
+  });
+
+  let selTimer = null;
+  const scheduleSel = () => {
+    clearTimeout(selTimer);
+    selTimer = setTimeout(updateSelectionBar, 120);
+  };
+  document.addEventListener('selectionchange', scheduleSel);
+  document.getElementById('chapterBody').addEventListener('mouseup', scheduleSel);
+  document.getElementById('chapterBody').addEventListener('touchend', scheduleSel, { passive: true });
 
   tocList.addEventListener('click', e => {
     const row = e.target.closest('.toc-row');
@@ -412,6 +622,7 @@ function bindEvents() {
 
   window.addEventListener('scroll', () => {
     updateScrollBar();
+    if (!selectionBar.hidden) hideSelectionBar();
     clearTimeout(saveTimer);
     saveTimer = setTimeout(saveProgress, 350);
   }, { passive: true });
@@ -444,6 +655,7 @@ async function init() {
   const params = new URLSearchParams(window.location.search);
   const bookId = params.get('book') || 'ts-happy';
   const chParam = params.get('ch');
+  const pParam = params.get('p');
 
   try {
     const catalog = await loadCatalog();
@@ -458,7 +670,7 @@ async function init() {
     const saved = getReadingProgress(currentBook.book_id);
     const startIdx = chParam !== null ? Number(chParam) : (saved?.ch ?? 0);
     renderToc();
-    await openChapter(startIdx, true);
+    await openChapter(startIdx, true, pParam);
   } catch (err) {
     document.getElementById('chapterTitle').textContent = '读取失败';
     showToast('作品读取失败，', () => window.location.reload());

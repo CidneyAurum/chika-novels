@@ -5,6 +5,10 @@
   <link rel="icon" type="image/svg+xml" href="assets/art/favicon.svg">
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>阅读 · 千佳作品中文译档</title>
+  <meta name="description" content="千佳作品个人中文译档在线阅读，支持中日双语对照与段落分享。">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="阅读 · 千佳作品中文译档">
+  <meta property="og:description" content="千佳作品个人中文译档在线阅读，支持中日双语对照与段落分享。">
   <link rel="stylesheet" href="assets/css/style.css" />
   <link rel="stylesheet" href="assets/css/reader.css" />
 </head>
@@ -20,6 +24,7 @@
       </div>
       <div class="reader-bar-tools">
         <button class="tool-btn" id="bilingualQuickBtn" type="button" hidden>纯中文</button>
+        <button class="tool-btn" id="openShareBtn" aria-controls="shareDrawer" aria-haspopup="dialog" aria-expanded="false" type="button">分享</button>
         <button class="tool-btn" id="openTocBtn" aria-controls="tocDrawer" aria-haspopup="dialog" aria-expanded="false" type="button">目录</button>
         <button class="tool-btn" id="openSettingsBtn" aria-controls="settingsDrawer" aria-expanded="false" aria-haspopup="dialog" type="button">版式</button>
       </div>
@@ -128,6 +133,32 @@
       </div>
     </div>
   </aside>
+
+  <!-- 分享 -->
+  <aside class="drawer toc-dialog share-dialog" id="shareDrawer" role="dialog" aria-modal="true" aria-label="分享" inert>
+    <div class="drawer-head">
+      <span id="shareTitle">分享</span>
+      <button class="drawer-close" id="closeShareBtn" type="button" aria-label="关闭">✕</button>
+    </div>
+    <div class="drawer-body share-body">
+      <p class="share-label" id="shareRangeLabel">当前段落摘录（对方点开后自动定位到此处）</p>
+      <blockquote class="share-quote" id="shareQuote"></blockquote>
+      <p class="share-source" id="shareSource"></p>
+      <div class="share-actions">
+        <button class="share-btn share-btn-primary" id="copyPassageBtn" type="button">复制选段与定位链接</button>
+        <button class="share-btn" id="copyChapterBtn" type="button">仅复制本话链接</button>
+        <button class="share-btn" id="nativeShareBtn" type="button" hidden>系统分享</button>
+      </div>
+      <p class="share-tip">提示：阅读时选中任意文字，也会自动浮出「分享选段」按键。</p>
+    </div>
+  </aside>
+
+  <!-- 划词浮动分享条 -->
+  <div class="selection-bar" id="selectionShareBar" role="toolbar" aria-label="选段分享" hidden>
+    <button type="button" id="selCopyBtn">复制选段</button>
+    <span class="selection-sep" aria-hidden="true"></span>
+    <button type="button" id="selOpenShareBtn">分享面板</button>
+  </div>
 
   <div class="toast" id="toast" role="status"></div>
 

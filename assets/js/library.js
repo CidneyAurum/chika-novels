@@ -64,3 +64,41 @@ export function escapeHtml(s) {
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;');
 }
+
+export async function copyText(text) {
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fall through to execCommand fallback for restricted webviews.
+    }
+  }
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.setAttribute('readonly', '');
+  ta.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0';
+  document.body.appendChild(ta);
+  ta.select();
+  ta.setSelectionRange(0, ta.value.length);
+  let ok = false;
+  try {
+    ok = document.execCommand('copy');
+  } catch {
+    ok = false;
+  }
+  ta.remove();
+  return ok;
+}
+
+export function parseParaRange(raw, length) {
+  if (!raw || !length) return null;
+  const match = /^(\d+)(?:-(\d+))?$/.exec(raw.trim());
+  if (!match) return null;
+  const a = Number(match[1]);
+  const b = match[2] !== undefined ? Number(match[2]) : a;
+  if (!Number.isSafeInteger(a) || !Number.isSafeInteger(b) || a < 0 || b < 0) return null;
+  const start = Math.min(a, b, length - 1);
+  const end = Math.min(Math.max(a, b), length - 1);
+  return { start, end };
+}

@@ -1,4 +1,4 @@
-import { escapeHtml as esc, getReadingProgress, loadCatalog, loadBookIndex } from './library.js';
+import { copyText, escapeHtml as esc, getReadingProgress, loadCatalog, loadBookIndex } from './library.js';
 
 const $ = id => document.getElementById(id);
 const grid = $('bookGrid');
@@ -140,6 +140,9 @@ function bookEntry(book) {
         <button class="favorite" type="button" aria-pressed="${favorite}" data-favorite="${esc(id)}">
           ${icon('bookmark')}<span>${favorite ? '已收藏' : '收藏'}</span>
         </button>
+        <button class="share-book" type="button" data-share="${esc(id)}">
+          ${icon('share')}<span>分享</span>
+        </button>
         ${book.source_url ? `<a class="original" href="${esc(book.source_url)}" target="_blank" rel="noopener noreferrer">原文${icon('external')}</a>` : ''}
       </div>
       ${available ? '<div class="contents" aria-live="polite"></div>' : ''}
@@ -196,7 +199,40 @@ grid.addEventListener('click', e => {
       renderList();
     }
   }
+  const share = e.target.closest('[data-share]');
+  if (share) {
+    const book = catalog.get(share.dataset.share);
+    if (book) shareBook(book);
+  }
 });
+
+async function shareBook(book) {
+  const shareUrl = new URL(`index.html?book=${encodeURIComponent(book.id)}`, window.location.href).href;
+  const text = `《${book.title_zh}》（${book.author}）\n${shareUrl}`;
+  if (await copyText(text)) {
+    showToast('已复制本书分享链接');
+    return;
+  }
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: `《${book.title_zh}》`, text: `《${book.title_zh}》（${book.author}）`, url: shareUrl });
+      return;
+    } catch {
+      return;
+    }
+  }
+  showToast('复制失败，请手动复制地址栏链接');
+}
+
+function openBookById(id) {
+  const panel = $(`info-${id}`);
+  const book = catalog.get(id);
+  if (!panel || !book || panel.open) return;
+  panel.showModal();
+  panel.scrollTop = 0;
+  const slot = panel.querySelector('.contents');
+  if (slot && !slot.hasChildNodes()) loadContents(slot, book);
+}
 
 function empty(message, retry) {
   const slot = $('empty');
@@ -254,6 +290,8 @@ async function fetchBooks() {
   }
   grid.setAttribute('aria-busy', 'false');
   renderList();
+  const initialBook = new URLSearchParams(location.search).get('book');
+  if (initialBook && catalog.has(initialBook)) openBookById(initialBook);
 }
 
 function chooseView() {
